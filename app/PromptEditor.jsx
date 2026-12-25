@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 
-export default function PromptEditor({auth,value,change,editing,busy,editor,pick}){
+export default function PromptEditor({auth,value,change,editing,busy,editor,pick,onToggle}){
   const [enabled,setEnabled]=useState(true)
   const [draft,setDraft]=useState(null)
   const [result,setResult]=useState(null)
@@ -16,7 +16,7 @@ export default function PromptEditor({auth,value,change,editing,busy,editor,pick
   }
 
   useEffect(()=>{
-    try{setEnabled(localStorage.getItem('frame-suggestions')!=='off')}catch{}
+    try{if(localStorage.getItem('frame-suggestions')==='off'){setEnabled(false);onToggle(false)}}catch{}
     return ()=>request.current?.abort()
   },[])
   useEffect(()=>{
@@ -68,6 +68,7 @@ export default function PromptEditor({auth,value,change,editing,busy,editor,pick
   function toggle(){
     dismiss()
     setEnabled(!enabled)
+    onToggle(!enabled)
     try{localStorage.setItem('frame-suggestions',enabled?'off':'on')}catch{}
   }
   return <>

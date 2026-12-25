@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {handler,unpack,findResponse,runAgent} from '../lib/chat.js'
+import {handler,unpack,findResponse,runAgent,operationProgress} from '../lib/chat.js'
+
+test('operation progress requires a valid total and reserves 100 for the loaded image',()=>{
+  const progress=(completed,total)=>operationProgress({output:[{type:'fal.operation',status:'in_progress',progress:{completed,total}}]})
+  assert.equal(progress(3,4),75)
+  assert.equal(progress(2,2),99)
+  assert.equal(progress(5),null)
+  assert.equal(progress(0,0),null)
+  assert.equal(operationProgress({}),null)
+})
 
 const env={STUDIO_PASSWORD:'test',ENABLE_LIVE:'true',FAL_KEY:'fake',MAX_LIVE_REQUESTS:'1'}
 const req=(data={})=>new Request('http://localhost/api/chat',{method:'POST',

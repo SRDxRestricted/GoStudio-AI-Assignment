@@ -20,7 +20,7 @@
 Use Node 24 and npm. Run `npm install`, then `npm run dev`. Open http://127.0.0.1:3000.
 For local preview leave the password empty if none is configured. Choose a suggestion and press Preview.
 Preview displays a reference photo from Pexels and never contacts fal. The photos are credited in the gallery. Editing the text changes the brief only.
-Use View & save to enlarge a result. During generation the contour animation shows activity and a timer measures the wait, including image loading. The final time stays in the thread.
+Use View & save to enlarge a result. The progress bar uses fal operation counts when available. Est. marks a time-based estimate capped at 95%. The browser shows 100% after decoding the image. The final time stays in the thread.
 
 After a live edit, choose Compare. Drag the divider or focus it and use the arrow keys. Double-click to recenter. Side by side shows both images in full. Local originals are available for comparison in the current session only.
 
@@ -30,7 +30,9 @@ Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-2
 
 With Groq on, a 550 ms typing pause requests a full rewrite below the draft in either mode. The reference field, attachments, chat history and login credentials are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a rewrite on demand. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
 
-Groq has a separate limit of 24 suggestions per minute per server process. Suggestions never start a fal generation.
+In Live mode, enable follow-up questions to check for unresolved choices before generation. Groq may ask up to two questions. Choose an answer, type your own or skip, then review the prompt. Precise requests can proceed straight to the fal confirmation.
+
+Image-aware questions require separate consent to share a reduced JPEG of the selected file or an image URL (including the last generated image) with Groq. Set GROQ_VISION_MODEL to override the default qwen/qwen3.8-27b. Groq suggestions and questions share a limit of 24 requests per minute per server process. Only a confirmed fal submission uses the image allowance.
 
 For live testing add these settings to the root .env, keeping your existing FAL_KEY entry.
 

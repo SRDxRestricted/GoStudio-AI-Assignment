@@ -9,6 +9,31 @@ const request=(changes={},host='localhost')=>new Request('http://'+host+'/api/en
 })
 const response=content=>Response.json({choices:[{message:{content}}]})
 
+test('visual questions need consent and pass only the selected image and brief',async()=>{
+  const image='https://example.org/bottle.png'
+  const questions=[{text:'Where should the blue bottle sit?',options:['On wet slate','On white marble']}]
+  let calls=0
+  const suggest=createEnhancer(async(url,options)=>{
+    calls++
+    const data=JSON.parse(options.body)
+    assert.equal(data.messages[1].content[1].image_url.url,image)
+    assert.match(data.messages[1].content[0].text,/A misty lake/)
+    assert.doesNotMatch(options.body,/login-secret|reviewer|server-key/)
+    return response(JSON.stringify({questions}))
+  })
+  const args={clarify:true,image,editing:true}
+  assert.equal((await suggest(request(args),env)).status,400)
+  assert.equal((await suggest(request({...args,consent:true,password:'wrong'}),env)).status,401)
+  assert.deepEqual(await (await suggest(request({...args,consent:true}),env)).json(),{questions})
+  assert.equal(calls,1)
+})
+
+test('a clear brief can skip questions and malformed choices fail safely',async()=>{
+  const ask=async questions=>createEnhancer(async()=>response(JSON.stringify({questions})))(request({clarify:true}),env)
+  assert.deepEqual(await (await ask([])).json(),{questions:[]})
+  assert.equal((await ask([{text:'Which lake?',options:['one']}])).status,503)
+})
+
 test('automatic enhancement returns the complete replacement, including a shared prefix',async()=>{
   const suggest=createEnhancer(async(url,options)=>{
     assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')

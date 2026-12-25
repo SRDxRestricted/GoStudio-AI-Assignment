@@ -5,6 +5,7 @@ import Home,{photos,source} from './Home'
 
 import Progress,{duration} from './Progress'
 import PromptEditor from './PromptEditor'
+import Guide,{inspectBrief} from './Guide'
 import Comparison from './Comparison'
 import './interaction.css'
 
@@ -87,6 +88,9 @@ export default function Studio(){
   const [history,setHistory]=useState([])
   const [turns,setTurns]=useState([])
   const [prompt,setPrompt]=useState('')
+  const [guide,setGuide]=useState(null)
+  const [ask,setAsk]=useState(true)
+  const [reviewed,setReviewed]=useState(null)
   const [reference,setReference]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -132,7 +136,7 @@ export default function Studio(){
     window.scrollTo(0,0)
   }
   function pick(image){
-    if(!image || busy || pending)return
+    if(!image || busy || pending || guide)return
     if(!['image/jpeg','image/png','image/webp'].includes(image.type)||!image.size||image.size>4194304){
       setError('Choose a JPEG, PNG or WebP photo up to 4 MB.');return
     }
@@ -164,7 +168,14 @@ export default function Studio(){
   const lock=useRef(false)
   const last=turns.at(-1)
   const pending=last?.pending
-  useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[turns,busy,error])
+  useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[turns,busy,error,guide])
+  const visual=file||reference||turns.findLast(t=>t.live&&t.images.length)?.images[0]
+  const ready=reviewed?.prompt===prompt && reviewed.visual===visual && reviewed.turn===last
+  function review(text){
+    setReviewed({prompt:text,visual,turn:last})
+    setPrompt(text);setGuide(null)
+    requestAnimationFrame(()=>editor.current?.focus())
+  }
 
   async function post(data,photoFile){
     const options={method:'POST'}
@@ -188,6 +199,7 @@ export default function Studio(){
     return json
   }
   function reset(){
+    setGuide(null);setReviewed(null)
     setFile(null); setMenu(false); setAttach(false); setTurns([]); setError(''); setReference(''); setPrompt('')
   }
   async function login(e){
@@ -216,6 +228,24 @@ export default function Studio(){
       return
     }
     const form=new FormData(e.currentTarget)
+    if(live && !recover && !pending && ask && !ready){
+      const inspect=!visual||confirm(file?
+        'Share a reduced copy of this photo with Groq for image-specific questions? Cancel skips the questions.':
+        'Share this image link and prompt with Groq for image-specific questions? Cancel skips the questions.')
+      if(inspect){
+        lock.current=true;setBusy(true);setError('')
+        setWorking({start:performance.now(),text:prompt,thinking:true,label:visual?'Looking at the image':'Reading your prompt'})
+        try{
+          const questions=await inspectBrief(auth,prompt,Boolean(visual||last?.conversation),visual)
+          if(questions.length){setGuide(questions);return}
+          setReviewed({prompt,visual,turn:last})
+        }catch{
+          setError('Questions unavailable. Your prompt is unchanged. Send again to continue without questions.')
+          setReviewed({prompt,visual,turn:last})
+          return
+        }finally{lock.current=false;setBusy(false)}
+      }
+    }
     const answers=pending?.approval ? e.nativeEvent.submitter?.value ?? "reject" :
       pending?.questions.map(q=>({question_id:q.id,selected_option_ids:form.getAll(q.id),
         ...(form.get('text-'+q.id)?.trim()?{text:form.get('text-'+q.id).trim()}:{})}))
@@ -238,6 +268,7 @@ export default function Studio(){
         : await post({...auth,prompt,reference,live,track:live,conversation:last?.conversation,pending,answers},file)
       let failures=0
       while(response.ticket){
+        setWorking({start,label,text:brief,percent:response.percent,queued:response.queued})
         remember(response.ticket)
         if(performance.now()-start>120000)throw Error('Still waiting for fal. Use Recover result to check again.')
         await new Promise(resolve=>setTimeout(resolve,2000))
@@ -251,10 +282,15 @@ export default function Studio(){
       }
       const images=live?response.images:[source(photo.id)]
       if(images.length){
+        setWorking({start,label:'Loading image',text:brief,percent:99})
         const img=new Image()
         img.referrerPolicy='no-referrer'
         img.src=images[0]
-        await Promise.race([img.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,4500))])
+        const decoded=await Promise.race([img.decode().then(()=>true,()=>false),new Promise(resolve=>setTimeout(resolve,4500))])
+        if(decoded){
+          setWorking({start,label:'Image ready',text:brief,percent:100})
+          await new Promise(resolve=>setTimeout(resolve,350))
+        }
       }
       const elapsed=performance.now()-start
       const id=last?.id || crypto.randomUUID()
@@ -276,6 +312,7 @@ export default function Studio(){
   }
   function mode(next){
     if(next===live)return
+    setGuide(null);setReviewed(null)
     if(turns.length) reset()
     if(!next){setFile(null);setReference('');setAttach(false)}
     setLive(next)
@@ -329,8 +366,8 @@ export default function Studio(){
         </div>
         <button className="mobile" disabled={busy} aria-label="New chat" onClick={reset}><Icon name="plus"/></button>
       </header>
-      <div className={last||busy?'session':'welcome'}>
-        {!last&&!busy?<h1>What will you create?</h1>:
+      <div className={last||busy||guide?'session':'welcome'}>
+        {!last&&!busy&&!guide?<h1>What will you create?</h1>:
         <section className="thread" aria-label="Conversation">
           {turns.map((turn,i)=>{
             const previous=turns.slice(0,i).findLast(t=>t.images.length)
@@ -358,9 +395,10 @@ export default function Studio(){
             </article>
           })}
           {busy&&working&&<><p className="bubble">{working.text}</p><Progress {...working}/></>}
+          {guide&&<Guide questions={guide} prompt={prompt} finish={review} cancel={()=>setGuide(null)}/>}
           <div ref={bottom}/>
         </section>}
-        <footer>
+        <footer hidden={!!guide}>
           {error&&<p role="alert">{error}</p>}
           <form className="composer" onSubmit={send} key={pending?.id || 'brief'}
             onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();pick(e.dataTransfer.files[0])}}>
@@ -376,10 +414,14 @@ export default function Studio(){
           {file&&<div className="uploadPreview">
             {preview&&<img src={preview} alt="Selected photo"/>}<div><strong>{file.name}</strong><small>On this device until you confirm</small></div>
             <button type="button" aria-label="Remove photo" disabled={busy} onClick={()=>setFile(null)}><Icon name="close"/></button></div>}
-          <PromptEditor key={last?.id||'new'} auth={auth} value={prompt} change={setPrompt} busy={busy} pick={pick} editor={editor}
+          <PromptEditor key={last?.id||'new'} auth={auth} value={prompt} change={setPrompt} busy={busy||!!guide} pick={pick} editor={editor}
+            onToggle={setAsk}
             editing={Boolean(live&&(last?.conversation||file||attach))}/>
           {live&&attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
             disabled={busy} onChange={e=>setReference(e.target.value)}/>}
+          {live&&<label className="guidance"><input type="checkbox" checked={ask} disabled={busy}
+            onChange={e=>{setAsk(e.target.checked);setReviewed(null)}}/>
+            {ask&&ready?'Prompt reviewed':'Ask follow-up questions with Groq if needed'}</label>}
           <div className="row">
             <button type="button" className="reference" disabled={busy} onClick={()=>picker.current?.click()} title="JPEG, PNG or WebP up to 4 MB">
               <Icon name="image"/>{file?'Replace photo':'Add photo'}</button>
@@ -392,7 +434,7 @@ export default function Studio(){
           </form>
           <small className="notice">{live?availability+(blocked?'':' · You’ll confirm before using credits.'):'Preview is free. Select Live to generate or edit an image.'}</small>
         </footer>
-        {!last&&!busy&&<section className="ideas"><h3>Try a prompt</h3>
+        {!last&&!busy&&!guide&&<section className="ideas"><h3>Try a prompt</h3>
           <div>{photos.slice(0,3).map(({id,title,prompt},i)=><button key={title} title={prompt} onClick={()=>choose(i)}>
             <img src={source(id)} alt=""/><span>{title}<Icon name="arrow"/></span></button>)}</div></section>}
       </div>
