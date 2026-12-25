@@ -1,0 +1,81 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {lookup} from 'node:dns/promises'
+import {randomUUID} from 'node:crypto'
+import {handler, runAgent} from '../lib/chat.js'
+
+// GoStudio's assignment email allows these two endpoints for this smoke test.
+const generate = 'fal-ai/flux/schnell'
+const edit = 'google/nano-banana-2.1/edit'
+
+function mockFal(t) {
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push(JSON.parse(options.body))
+    const id = 'image-' + requests.length
+    return Response.json({
+      id: 'response-' + requests.length, status: 'completed',
+      fal: {phase: 'finished', conversation_id: 'studio-test', sequence_number: 1,
+        pending_input_ids: [], final_artifact_ids: [id]},
+      output: [{type: 'fal.artifact', id, kind: 'media', media_type: 'image', revision: 1,
+        files: [{role: 'primary', mime_type: 'image/png', url: 'https://example.org/' + id + '.png'}]}]
+    })
+  })
+  return requests
+}
+
+function studio(env) {
+  const chat = handler(runAgent)
+  return async data => {
+    const response = await chat(new Request('http://localhost/api/chat', {
+      method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({...data, user: env.STUDIO_USER || 'reviewer',
+        password: env.STUDIO_PASSWORD, live: true})
+    }), env)
+    const result = await response.json()
+    assert.equal(response.status, 200, result.error)
+    assert.ok(!result.warning && !result.pending && result.images.length === 1,
+      'Expected one image. Check fal activity before retrying.')
+    return result
+  }
+}
+
+const offline = {FAL_KEY: 'fake', ENABLE_LIVE: 'true', STUDIO_PASSWORD: 'test'}
+
+async function generateAndEdit(env) {
+  const send = studio(env)
+  const first = await send({prompt: 'One minimalist coastal poster with a red sun.'})
+  assert.ok(first.conversation)
+  const second = await send({prompt: 'Change only the sun to gold.', conversation: first.conversation})
+  assert.equal(second.conversation, first.conversation)
+  assert.notEqual(first.images[0], second.images[0])
+}
+
+test('fal SDK requests Schnell then Nano Banana edit in the same conversation', async t => {
+  const requests = mockFal(t)
+  await generateAndEdit(offline)
+  assert.equal(requests.length, 2)
+  assert.ok(requests[0].input.includes('using only ' + generate + '.'))
+  assert.equal(requests[0].conversation, undefined)
+  assert.ok(requests[1].input.includes('using only ' + edit + '.'))
+  assert.equal(requests[1].conversation, 'studio-test')
+})
+
+test('fal SDK uses the edit model for a first turn with a reference', async t => {
+  const requests = mockFal(t)
+  const reference = 'https://example.org/reference.png'
+  await studio(offline)({prompt: 'Make the sun gold.', reference})
+  assert.equal(requests.length, 1)
+  const [text, image] = requests[0].input[0].content
+  assert.ok(text.text.includes('using only ' + edit + '.'))
+  assert.deepEqual(image, {type: 'input_image', image_url: reference})
+})
+
+// Explicit local opt-in only. Use a provider key restricted to the assigned models.
+test('paid generation and follow-up edit', {skip: process.env.RUN_FAL_SMOKE !== 'yes'}, async () => {
+  assert.ok(process.env.FAL_KEY, 'Missing FAL_KEY')
+  await lookup('fal.ai')
+  // Isolated in-process handler. Never enable the web server or persist credentials.
+  await generateAndEdit({FAL_KEY: process.env.FAL_KEY, STUDIO_PASSWORD: randomUUID(),
+    ENABLE_LIVE: 'true', MAX_LIVE_REQUESTS: '2'})
+})
