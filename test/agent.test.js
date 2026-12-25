@@ -48,6 +48,19 @@ function studio(env) {
 
 const offline = {FAL_KEY: 'fake', ENABLE_LIVE: 'true', STUDIO_PASSWORD: 'test'}
 
+test('creative controls set SDK preferences and branch from a specific image',async t=>{
+  const requests=mockFal(t)
+  const send=studio(offline)
+  const first=await send({prompt:'A bridge',model:'fal-ai/flux/dev',ratio:'16:9'})
+  assert.deepEqual(requests[0].fal.generation_settings_overrides,{
+    preferredModels:{'text-to-image':'fal-ai/flux/dev'},preferences:{aspect_ratio:'16:9'}})
+  await send({prompt:'Add fog',reference:first.images[0],model:'openai/gpt-image-2/edit',ratio:'3:4'})
+  assert.equal(requests[1].conversation,undefined)
+  assert.equal(requests[1].input[0].content[1].image_url,first.images[0])
+  assert.match(requests[1].input[0].content[0].text,/openai\/gpt-image-2\/edit/)
+  assert.equal(requests[1].fal.generation_settings_overrides.preferences.aspect_ratio,'3:4')
+})
+
 async function generateAndEdit(env) {
   const send = studio(env)
   const first = await send({prompt: 'One minimalist coastal poster with a red sun.'})

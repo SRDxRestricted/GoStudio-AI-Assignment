@@ -12,6 +12,15 @@ test('operation progress requires a valid total and reserves 100 for the loaded 
 })
 
 const env={STUDIO_PASSWORD:'test',ENABLE_LIVE:'true',FAL_KEY:'fake',MAX_LIVE_REQUESTS:'1'}
+test('reject invalid controls before reserving credit and sanitize provider failures',async()=>{
+  const chat=handler(()=>{throw Object.assign(Error('private'),{status:402})})
+  for(const args of [{model:'unknown'},{model:'openai/gpt-image-2/edit'},{conversation:'one',model:'fal-ai/flux/dev'},{ratio:'2:8'}])
+    assert.equal((await chat(req(args),env)).status,400)
+  assert.equal(chat.status(env).remaining,1)
+  const {error}=await (await chat(req(),env)).json()
+  assert.match(error,/Insufficient fal credit/)
+  assert.doesNotMatch(error,/private/)
+})
 const req=(data={})=>new Request('http://localhost/api/chat',{method:'POST',
   headers:{'content-type':'application/json'},
   body:JSON.stringify({prompt:'A lake',user:'reviewer',password:'test',live:true,...data})})

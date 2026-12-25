@@ -2,6 +2,9 @@
 
 ## Version 1 — prototype
 
+- Live mode offers four generation models and two editing models. Choose Auto or a preferred aspect ratio. The agent may choose different settings. Edits request the model by name.
+- Regenerate opens a fresh draft with the same prompt and available source. Edit from here uses the selected output as a reference in a new chat. Confirm before spending credits. Reattach private originals after reloading.
+
 - Describe a scene, review the image in a thread and refine it with a follow-up. Paste a public HTTPS image URL for a reference.
 - Explore four prompt examples on the landing page. Choose a theme and take any prompt into the studio.
 - Add a local photo by file picker, drop or paste. Each live submission requires confirmation.

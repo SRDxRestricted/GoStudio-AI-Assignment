@@ -15,6 +15,9 @@
 .guide .row .accent{margin-left:auto}
 .guidance{display:flex;align-items:center;gap:7px;padding:4px;cursor:pointer}
 .guidance input{accent-color:var(--ink)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.controls select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit;font-size:13px;max-width:100%;cursor:pointer}
+.result .actions{flex-wrap:wrap}
 .compareTools{display:flex;gap:4px;margin:0 0 14px;color:white}
 .compareTools button{border:1px solid #ffffff47}
 .compareTools button[aria-pressed=true]{color:#191919;background:#f4f4f1}

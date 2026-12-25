@@ -6,6 +6,7 @@ import Home,{photos,source} from './Home'
 import Progress,{duration} from './Progress'
 import PromptEditor from './PromptEditor'
 import Guide,{inspectBrief} from './Guide'
+import {createModels,editModels,ratios} from '../lib/controls'
 import Comparison from './Comparison'
 import './interaction.css'
 
@@ -92,6 +93,9 @@ export default function Studio(){
   const [ask,setAsk]=useState(true)
   const [reviewed,setReviewed]=useState(null)
   const [reference,setReference]=useState('')
+  const [choices,setChoices]=useState({})
+  const [ratio,setRatio]=useState('')
+  const [branch,setBranch]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [photo,setPhoto]=useState(photos[0])
@@ -156,7 +160,7 @@ export default function Studio(){
   // Keep source photos in this tab only. Never serialize them into chat history.
   const originals=useRef(new WeakMap())
   function compare(turn,previous,item){
-    const input=originals.current.get(turn)
+    const input=originals.current.get(turn)||turn.sourceImage
     const url=input instanceof File ? URL.createObjectURL(input) : input
     setViewer([url?{url,turn:{live:true,prompt:'Source photo'}}:{url:previous.images[0],turn:previous},item])
   }
@@ -168,6 +172,9 @@ export default function Studio(){
   const lock=useRef(false)
   const last=turns.at(-1)
   const pending=last?.pending
+  const task=last?.conversation||file||reference?'edit':'create'
+  const models=task==='edit'?editModels:createModels
+  const model=choices[task]||models[0][0]
   useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[turns,busy,error,guide])
   const visual=file||reference||turns.findLast(t=>t.live&&t.images.length)?.images[0]
   const ready=reviewed?.prompt===prompt && reviewed.visual===visual && reviewed.turn===last
@@ -190,7 +197,8 @@ export default function Studio(){
     }
     const res=await fetch('/api/chat',options)
     if(res.status===413)throw Error('Photo too large. Choose an image up to 4 MB.')
-    const json=await res.json()
+    const json=await res.json().catch(()=>null)
+    if(!json)throw Error('Server response interrupted. Check Recover result before resending.')
     if(res.status===401 && !data.login){
       setAuth(null);setHistory([]);setTurns([]);setFile(null);setReference('')
       throw Error('Please sign in again with your reviewer password.')
@@ -199,8 +207,29 @@ export default function Studio(){
     return json
   }
   function reset(){
+    setBranch('');setRatio('');setChoices({})
     setGuide(null);setReviewed(null)
     setFile(null); setMenu(false); setAttach(false); setTurns([]); setError(''); setReference(''); setPrompt('')
+  }
+  function fork(turn,url,previous,again){
+    const input=again?(originals.current.get(turn)||turn.sourceImage||(turn.needsOriginal?null:previous?.images[0])):url
+    if(again&&turn.needsOriginal&&!input){
+      setError('The original reference is no longer in this tab. Start a new chat and attach it again.')
+      return
+    }
+    if((prompt.trim()||file||reference)&&!confirm('Replace your unsent draft? Saved chats will stay unchanged.'))return
+    reset();setLive(true)
+    setBranch(again?'Regenerate':'Edit from here')
+    if(input instanceof File)setFile(input)
+    else if(input)setReference(input)
+    if(again){
+      setPrompt(turn.prompt)
+      setRatio(turn.ratio||'')
+      const kind=input?'edit':'create'
+      if((input?editModels:createModels).some(([id])=>id===turn.model))setChoices({[kind]:turn.model})
+      setReviewed({prompt:turn.prompt,visual:input,turn:undefined})
+    }
+    requestAnimationFrame(()=>editor.current?.focus())
   }
   async function login(e){
     e.preventDefault()
@@ -265,7 +294,8 @@ export default function Studio(){
       if(live&&!recover)remember()
       let response=recover
         ? await post({...auth,recover:true,prompt:brief,ticket,conversation:last?.conversation})
-        : await post({...auth,prompt,reference,live,track:live,conversation:last?.conversation,pending,answers},file)
+        : await post({...auth,prompt,reference,live,track:live,conversation:last?.conversation,pending,answers,
+            ...(!pending&&live?{model,ratio:ratio||undefined}:{})},file)
       let failures=0
       while(response.ticket){
         setWorking({start,label,text:brief,percent:response.percent,queued:response.queued})
@@ -296,6 +326,9 @@ export default function Studio(){
       const id=last?.id || crypto.randomUUID()
       const next=[...turns,{...response,id,live,images,elapsed,prompt:pending&&!recover&&pending.approval?answers:brief}]
       const original=file||reference||(pending&&originals.current.get(last))
+      if(reference&&history.some(chat=>chat.some(t=>t.live&&t.images.includes(reference))))next.at(-1).sourceImage=reference
+      if(live&&!recover)Object.assign(next.at(-1),{model:pending?last.model:model,ratio:pending?last.ratio:ratio,needsOriginal:!!original})
+      setBranch('')
       if(original)originals.current.set(next.at(-1),original)
       setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
       const updated=[next,...history.filter(h=>h[0].id!==id)].slice(0,12)
@@ -303,7 +336,7 @@ export default function Studio(){
       try {localStorage.setItem('frame:'+auth.user,JSON.stringify(updated))}
       catch {setError('Storage full. This chat is available until you close the page.')}
       if(live)try{sessionStorage.removeItem(key)}catch{}
-    } catch(err){setError(err.message)}
+    } catch(err){setError(err instanceof TypeError?'Connection interrupted. Use Recover result before resending.':err.message)}
     finally{lock.current=false;setBusy(false)}
   }
 
@@ -383,8 +416,12 @@ export default function Studio(){
                     <Art {...item}/><span><Icon name="expand"/></span>
                   </button>
                   <div className="actions">
+                    {turn.live&&!pending&&!guide&&<>
+                      <button disabled={busy} onClick={()=>fork(turn,url,previous,false)}>Edit from here</button>
+                      {turn.prompt!=='Answers sent'&&<button disabled={busy} onClick={()=>fork(turn,url,previous,true)}>Regenerate</button>}
+                    </>}
                     <button onClick={()=>setViewer([item])}><Icon name="expand"/>View &amp; save</button>
-                    {(originals.current.has(turn)||previous)&&turn.live&&<button onClick={()=>compare(turn,previous,item)}>
+                    {(originals.current.has(turn)||turn.sourceImage||previous)&&turn.live&&<button onClick={()=>compare(turn,previous,item)}>
                       <Icon name="compare"/>Compare</button>}
                     {!pending&&<button disabled={busy} onClick={()=>{setPrompt(turn.prompt);editor.current?.focus()}}>
                       <Icon name="copy"/>Reuse prompt</button>}
@@ -411,6 +448,10 @@ export default function Studio(){
 
         <><input type="file" hidden aria-label="Local photo" ref={picker} accept="image/jpeg,image/png,image/webp"
             onChange={e=>{pick(e.target.files[0]);e.target.value=''}}/>
+          {live&&branch&&<div className="uploadPreview">
+            {reference&&<img src={reference} alt="Branch source" referrerPolicy="no-referrer"/>}
+            <div><strong>{branch}</strong><small>New chat · Original saved</small></div>
+            <button type="button" disabled={busy} onClick={reset}>Clear</button></div>}
           {file&&<div className="uploadPreview">
             {preview&&<img src={preview} alt="Selected photo"/>}<div><strong>{file.name}</strong><small>On this device until you confirm</small></div>
             <button type="button" aria-label="Remove photo" disabled={busy} onClick={()=>setFile(null)}><Icon name="close"/></button></div>}
@@ -419,6 +460,16 @@ export default function Studio(){
             editing={Boolean(live&&(last?.conversation||file||attach))}/>
           {live&&attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
             disabled={busy} onChange={e=>setReference(e.target.value)}/>}
+          {live&&<div className="controls">
+            <select disabled={busy} aria-label="Preferred model" value={model}
+              onChange={e=>setChoices({...choices,[task]:e.target.value})}>
+              {models.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+            </select>
+            <select disabled={busy} aria-label="Aspect ratio" value={ratio} onChange={e=>setRatio(e.target.value)}>
+              <option value="">Auto ratio</option>
+              {ratios.map(r=><option key={r}>{r}</option>)}
+            </select>
+          </div>}
           {live&&<label className="guidance"><input type="checkbox" checked={ask} disabled={busy}
             onChange={e=>{setAsk(e.target.checked);setReviewed(null)}}/>
             {ask&&ready?'Prompt reviewed':'Ask follow-up questions with Groq if needed'}</label>}
