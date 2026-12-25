@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+body{margin:0;color:#242825;background:#f7f6f1;font:16px/1.55 system-ui}
+main{min-height:100dvh;display:flex;flex-direction:column}
+.gate{align-items:center;justify-content:center;background:radial-gradient(ellipse at 10% 90%,#f3cfad,transparent 55%),#f7f6f1}
+.gate form{width:min(420px,92%);padding:32px}
+.gate input{width:100%;border-bottom:1px solid #ddd;margin-bottom:20px}
+.gate button{width:100%}
+header,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header{padding:16px 4%;border-bottom:1px solid #ddded7}
+strong{font-size:23px;letter-spacing:-1px;margin-right:auto}
+section,footer{width:min(740px,92%);margin:auto}
+section{flex:1;padding:22px 0;overflow-wrap:anywhere}
+article{margin:8vh 0 4vh}
+small{font:12px monospace;color:#646b61}
+h1{font:normal clamp(38px,6vw,64px)/1.1 Georgia;letter-spacing:-2px;margin:18px 0}
+button,select,input,textarea{border:0;border-radius:12px;background:transparent;font:inherit;color:inherit;padding:10px;max-width:100%;min-width:0}
+button,select{cursor:pointer;font-size:14px}
+button:hover,select:hover{background:#ebeae5}
+button:disabled{opacity:.5;cursor:default}
+.idea{display:block;text-align:left;border-bottom:1px solid #ddd;border-radius:0;width:100%;padding:15px 0}
+.accent,.accent:hover{background:#224e41;color:white;padding:11px 22px}
+.bubble{background:#e3ebe0;max-width:85%;width:fit-content;margin:32px 0 24px auto;border-radius:18px 18px 2px 18px;padding:12px 18px}
+p{white-space:pre-wrap}
+img{display:block;width:min(100%,480px);border-radius:18px;margin-bottom:8px}
+a{font-size:13px;color:#215841}
+footer{position:sticky;bottom:0;padding:14px 0;background:#f7f6f1;max-height:55vh;overflow:auto}
+form{background:white;padding:14px;border:1px solid #dedfd8;border-radius:22px;box-shadow:0 6px 24px #3438200a}
+textarea{resize:vertical;width:100%;min-height:70px}
+.row input{flex:1}
+[role=alert]{color:#ac3620}
+label{display:block}
+@media(max-width:520px){header{gap:0}strong{width:100%}article{margin-top:3vh}}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 440">
+<rect width="600" height="440" fill="#f1d7ad"/>
+<circle cx="365" cy="148" r="89" fill="#ed542f"/>
+<path fill="#b78468" d="M0 135L130 180 190 156 470 244 600 172V440H0"/>
+<path fill="#748e86" d="M0 270L240 220 400 250 600 180V440H0"/>
+<path fill="#214e48" d="M0 190L174 272 308 300 600 244V440H0"/>
+<path fill="#c5d4bd" d="M40 440Q450 334 250 320T450 276Q190 300 310 320T350 440"/>
+<text x="24" y="410" fill="white" font-family="monospace" letter-spacing="4">FRAME / SAMPLE</text></svg>
