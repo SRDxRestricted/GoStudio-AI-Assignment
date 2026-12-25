@@ -1,9 +1,9 @@
 # Frame · product decisions
 
-**V1** — A guided prompt, an image in the thread, follow-up edits, URL references side-by-side revision comparison and browser history.
+**V1** — A public gallery of prompt examples, local photo and URL references, follow-up edits, side-by-side comparison and browser history.
 A sample mode demonstrates the interaction without spending credits.
 
-**V2** — First protect the user's budget with durable limits and recovery. Then preserve results beyond URL expiry, support local photos and let users branch from past revisions.
+**V2** — First protect the user's budget with durable limits and recovery. Then preserve results beyond URL expiry and let users branch from past revisions.
 
 ## Who it serves
 

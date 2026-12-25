@@ -1,8 +1,12 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
-import Landscape,{scenes} from './Landscape'
+import Landscape from './Landscape'
+import Home,{photos,source} from './Home'
 
 const paths={
+  moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
+  link:'M10 13a5 5 0 0 0 7 .2l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.2l-3 3a5 5 0 0 0 7 7l2-2',
   next:'M4 12h16m-7-7 7 7-7 7', prev:'M20 12H4m7 7-7-7 7-7',
   up:'M12 20V4m-7 7 7-7 7 7', plus:'M5 12h14M12 5v14',
   eye:'M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -52,9 +56,9 @@ function Viewer({images,close}){
     <button className="close" aria-label="Close viewer" onClick={close}><Icon name="close"/></button>
     <div className="gallery">{images.map((item,i)=><figure key={i}>
       <Art {...item}/>
-      <figcaption>{images.length===2?(i?'After':'Before'):item.turn.live?'Generated image':'Sample illustration'}
+      <figcaption>{images.length===2?(i?'After':'Before'):item.turn.live?'Generated image':'Sample image'}
         <button onClick={()=>save(item,i)}><Icon name="save"/>Save</button>
-        {item.turn.live&&<a href={item.url} target="_blank" rel="noreferrer">Open original</a>}
+        {item.turn.scene==null&&<a href={item.url} target="_blank" rel="noreferrer">Open original</a>}
       </figcaption></figure>)}</div>
     {feedback&&<p role="status">{feedback}</p>}
   </dialog>
@@ -69,7 +73,48 @@ export default function Studio(){
   const [reference,setReference]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const [scene,setScene]=useState(0)
+  const [photo,setPhoto]=useState(photos[0])
+  const [inside,setInside]=useState(false)
+  const [dark,setDark]=useState(true)
+  const [file,setFile]=useState(null)
+  const [preview,setPreview]=useState('')
+  const picker=useRef(null)
+  useEffect(()=>{
+    const sync=()=>{setInside(location.hash==='#studio');setMenu(false)}
+    sync()
+    window.addEventListener('hashchange',sync)
+    try{setDark(localStorage.getItem('frame-theme')!=='light')}catch{}
+    return ()=>window.removeEventListener('hashchange',sync)
+  },[])
+  useEffect(()=>{
+    if(!file){setPreview('');return}
+    const url=URL.createObjectURL(file)
+    setPreview(url)
+    return ()=>URL.revokeObjectURL(url)
+  },[file])
+  function enter(example){
+    if(example){
+      reset();setPrompt(example.prompt);setPhoto(example);setLive(false)
+    }
+    location.hash='studio'
+    setInside(true)
+    window.scrollTo(0,0)
+  }
+  function pick(image){
+    if(!image || busy || pending)return
+    if(!['image/jpeg','image/png','image/webp'].includes(image.type)||!image.size||image.size>4194304){
+      setError('Choose a JPEG, PNG or WebP photo up to 4 MB.');return
+    }
+    if(last&&!live)setTurns([])
+    setError('');setReference('');setAttach(false);setLive(true);setFile(image)
+    editor.current?.focus()
+  }
+  const theme=<button type="button" className="theme" aria-label={dark?'Use light theme':'Use dark theme'}
+    onClick={()=>{
+      setDark(!dark)
+      try{localStorage.setItem('frame-theme',dark?'light':'dark')}catch{}
+    }}><Icon name={dark?'sun':'moon'}/></button>
+  const brand=<a href="#top" aria-label="Frame home" className="brandLink"><Brand/></a>
   const [show,setShow]=useState(false)
   const [menu,setMenu]=useState(false)
   const [viewer,setViewer]=useState(null)
@@ -82,15 +127,25 @@ export default function Studio(){
   const pending=last?.pending
   useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[turns,busy,error])
 
-  async function post(data){
-    const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(data)})
+  async function post(data,photoFile){
+    const options={method:'POST'}
+    if(photoFile){
+      const form=new FormData()
+      form.set('data',JSON.stringify(data))
+      form.set('photo',photoFile,'reference')
+      options.body=form
+    }else{
+      options.headers={'Content-Type':'application/json'}
+      options.body=JSON.stringify(data)
+    }
+    const res=await fetch('/api/chat',options)
+    if(res.status===413)throw Error('Photo too large. Choose an image up to 4 MB.')
     const json=await res.json()
     if(!res.ok) throw Error(json.error)
     return json
   }
   function reset(){
-    setMenu(false); setAttach(false); setTurns([]); setError(''); setReference(''); setPrompt('')
+    setFile(null); setMenu(false); setAttach(false); setTurns([]); setError(''); setReference(''); setPrompt('')
   }
   async function login(e){
     e.preventDefault()
@@ -99,7 +154,7 @@ export default function Studio(){
     const values=Object.fromEntries(new FormData(e.currentTarget))
     try{
       await post({...values,login:true})
-      setAuth(values);reset();setShow(false)
+      setAuth(values);setError("");setShow(false)
       try {setHistory(JSON.parse(localStorage.getItem('frame:'+values.user)||'[]'))} catch {}
     } catch(err){setError(err.message)} finally{setBusy(false)}
   }
@@ -113,14 +168,14 @@ export default function Studio(){
     if(Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
-    if(live && !confirm('Send this turn to fal? Live requests may consume credits.')) return
+    if(live && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
     setWorking(pending?'Answers sent':prompt)
     lock.current=true;setBusy(true);setError('')
     try{
-      const response=await post({...auth,prompt,reference,live,conversation:last?.conversation,pending,answers})
+      const response=await post({...auth,prompt,reference,live,conversation:last?.conversation,pending,answers},file)
       const id=last?.id || crypto.randomUUID()
-      const next=[...turns,{...response,id,live,scene:live?undefined:scene,prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
-      setAttach(false);setTurns(next);setPrompt('');setReference('')
+      const next=[...turns,{...response,id,live,images:live?response.images:[source(photo.id)],prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
+      setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
       const updated=[next,...history.filter(h=>h[0].id!==id)].slice(0,12)
       setHistory(updated)
       try {localStorage.setItem('frame:'+auth.user,JSON.stringify(updated))}
@@ -130,20 +185,22 @@ export default function Studio(){
   }
 
   function choose(i){
-    setScene(i);setPrompt(scenes[i][1]);editor.current?.focus()
+    setPhoto(photos[i]);setPrompt(photos[i].prompt);editor.current?.focus()
   }
   function mode(next){
     if(next===live)return
     if(turns.length) reset()
-    if(!next){setReference('');setAttach(false)}
+    if(!next){setFile(null);setReference('');setAttach(false)}
     setLive(next)
   }
-  if(!auth)return <main className="gate">
+  const skin=dark?'dark':'light'
+  if(!inside)return <div data-theme={skin}><Home brand={brand} theme={theme} open={enter} Icon={Icon} account={auth}/></div>
+  if(!auth)return <main data-theme={skin} className="gate">
     <section className="login">
-      <Brand/>
+      <div className="row">{brand}{theme}</div>
       <form onSubmit={login}>
-        <h1>Welcome back<span>.</span></h1>
-        <p>Sign in to your image studio.</p>
+        <h1>Sign in</h1>
+        <p>Open your Frame studio.</p>
         <label htmlFor="login">Login ID</label>
         <input id="login" name="user" autoComplete="username" defaultValue="reviewer" required/>
         <label htmlFor="password">Password</label>
@@ -155,49 +212,45 @@ export default function Studio(){
         {error&&<p role="alert">{error}</p>}
         <small>Leave blank if no local password is set.</small>
       </form>
-      <div className="credit"><span/> Preview is free of charge</div>
+      <div className="credit">Preview is free of charge</div>
     </section>
-    <section className="showcase" aria-label="Sample illustrations">
-      <Landscape index={scene}/>
-      <div className="caption">
-        <div aria-live="polite"><small>0{scene+1} &nbsp; / &nbsp; 03</small><h2>{scenes[scene][0]}</h2></div>
-        <button aria-label="Previous illustration" onClick={()=>setScene((scene+2)%3)}><Icon name="prev"/></button>
-        <button aria-label="Next illustration" onClick={()=>setScene((scene+1)%3)}><Icon name="next"/></button>
-      </div>
+    <section className="showcase" aria-label="Reference photograph">
+      <img src={source(photo.id)} alt={photo.prompt}/>
     </section>
   </main>
-  return <main className="studio" onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
+  return <main data-theme={skin} className="studio" onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
     {menu&&<button aria-label="Dismiss sidebar" className="shade" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'visible':''}>
-      <div className="row"><Brand/><button className="mobile" aria-label="Close sidebar" onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
+      <div className="row">{brand}<button className="mobile" aria-label="Close sidebar" onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
       <button className="new" disabled={busy} onClick={reset}><Icon name="plus"/>New chat</button>
       <h3>Recent chats</h3>
       <nav aria-label="Recent chats">{history.length===0&&<p>Chats you start on this device will appear here.</p>}
       {history.map(h=><button key={h[0].id} disabled={busy} className={last?.id===h[0].id?'current':''}
-        title={h[0].prompt} onClick={()=>{reset();setTurns(h);setLive(h[0].live);setScene(h[0].scene??0)}}>
+        title={h[0].prompt} onClick={()=>{reset();setTurns(h);setLive(h[0].live);setPhoto(photos.find(p=>source(p.id)===h[0].images[0])??photos[0])}}>
         <Icon name="chat"/><span>{h[0].prompt}</span>{h[0].live&&<i/>}</button>)}</nav>
       <div className="profile"><b>{auth.user[0].toUpperCase()}</b><span>{auth.user}</span>
         <button aria-label="Sign out" title="Sign out" disabled={busy}
-          onClick={()=>{reset();setAuth(null);setHistory([]);setLive(false);setScene(0)}}><Icon name="exit"/></button></div>
+          onClick={()=>{reset();setAuth(null);setHistory([]);setLive(false);setPhoto(photos[0]);location.hash="top"}}><Icon name="exit"/></button></div>
     </aside>
     <section className="workspace">
       <header><button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
         <strong>{last?turns[0].prompt:'Image studio'}</strong>
+        {theme}
         <div className="switch" role="group" aria-label="Generation mode">
           <button disabled={busy} aria-pressed={!live} onClick={()=>mode(false)}>Preview</button>
-          <button disabled={busy} aria-pressed={live} onClick={()=>mode(true)}><i/>Live</button>
+          <button disabled={busy} aria-pressed={live} onClick={()=>mode(true)}>Live</button>
         </div>
         <button className="mobile" disabled={busy} aria-label="New chat" onClick={reset}><Icon name="plus"/></button>
       </header>
       <div className={last||busy?'session':'welcome'}>
-        {!last&&!busy?<h1>What will you <em>create?</em></h1>:
+        {!last&&!busy?<h1>What will you create?</h1>:
         <section className="thread" aria-label="Conversation">
           {turns.map((turn,i)=>{
             const previous=turns.slice(0,i).findLast(t=>t.images.length)
             return <article key={i}>
               <p className="bubble">{turn.prompt}</p>
               <div className="byline"><Brand/>{!turn.live&&<small>Sample</small>}</div>
-              <p>{turn.live?turn.text:'Preview shows a fixed illustration. Switch to Live to generate or edit.'}</p>
+              <p>{turn.live?turn.text:'Preview shows a reference image. Switch to Live to generate or edit.'}</p>
               {turn.images.map((url,j)=>{
                 const item={turn,url}
                 return <div key={j} className="result">
@@ -221,7 +274,8 @@ export default function Studio(){
         </section>}
         <footer>
           {error&&<p role="alert">{error}</p>}
-          <form className="composer" onSubmit={send} key={pending?.id || 'brief'}>
+          <form className="composer" onSubmit={send} key={pending?.id || 'brief'}
+            onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();pick(e.dataTransfer.files[0])}}>
       {pending ? pending.approval ? <><p>Allow the agent to continue?</p>
         <button disabled={busy} value="reject">Reject</button><button disabled={busy} value="approve">Approve</button></> :
         <>{pending.questions.map(q=><fieldset key={q.id}><legend>{q.text || q.question}</legend>
@@ -229,23 +283,30 @@ export default function Studio(){
           {q.allow_text && <input name={'text-'+q.id} placeholder="Your answer"/>}</fieldset>)}
           <button className="accent" disabled={busy}>Continue</button></> :
 
-        <><textarea ref={editor} required maxLength={1600} disabled={busy} aria-label="Image brief" value={prompt}
-          placeholder={last&&live?'What would you like to change?':'Describe the image you have in mind…'} onChange={e=>setPrompt(e.target.value)}
+        <><input type="file" hidden aria-label="Local photo" ref={picker} accept="image/jpeg,image/png,image/webp"
+            onChange={e=>{pick(e.target.files[0]);e.target.value=''}}/>
+          {file&&<div className="uploadPreview">
+            {preview&&<img src={preview} alt="Selected photo"/>}<div><strong>{file.name}</strong><small>On this device until you confirm</small></div>
+            <button type="button" aria-label="Remove photo" disabled={busy} onClick={()=>setFile(null)}><Icon name="close"/></button></div>}
+          <textarea ref={editor} required maxLength={1600} disabled={busy} aria-label="Image brief" value={prompt}
+          onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();pick(e.clipboardData.files[0])}}}
+          placeholder={(last||file||attach)&&live?'What would you like to change?':'Describe the image you have in mind…'} onChange={e=>setPrompt(e.target.value)}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form.requestSubmit()}}}/>
           {live&&attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
             disabled={busy} onChange={e=>setReference(e.target.value)}/>}
           <div className="row">
-            {live?<button type="button" className="reference" disabled={busy} onClick={()=>{setAttach(!attach);setReference('')}}>
-              <Icon name={attach?'close':'image'}/>{attach?'Remove reference':'Add reference'}</button>:
-              <small className="credit"><span/>Free sample · No credits</small>}
-            <button className="accent" disabled={busy||!prompt.trim()}>{live?(last||reference?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
+            <button type="button" className="reference" disabled={busy} onClick={()=>picker.current?.click()} title="JPEG, PNG or WebP up to 4 MB">
+              <Icon name="image"/>{file?'Replace photo':'Add photo'}</button>
+            {live&&!file&&<button type="button" className="reference" disabled={busy} onClick={()=>{setAttach(!attach);setReference('')}}>
+              <Icon name={attach?'close':'link'}/>{attach?'Remove':'URL'}</button>}
+            <button className="accent" disabled={busy||!prompt.trim()}>{live?(last||reference||file?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
           </div></>}
           </form>
-          {live&&<small className="notice">Live requests use fal credits. You’ll confirm before sending.</small>}
+          <small className="notice">{live?'You’ll confirm before Frame sends your request to fal and uses credits.':'Preview is free. Adding a photo switches to Live.'}</small>
         </footer>
         {!last&&!busy&&<section className="ideas"><h3>Try a prompt</h3>
-          <div>{scenes.map(([title,brief],i)=><button key={title} title={brief} onClick={()=>choose(i)}>
-            <Landscape index={i}/><span>{title}<Icon name="arrow"/></span></button>)}</div></section>}
+          <div>{photos.slice(0,3).map(({id,title,prompt},i)=><button key={title} title={prompt} onClick={()=>choose(i)}>
+            <img src={source(id)} alt=""/><span>{title}<Icon name="arrow"/></span></button>)}</div></section>}
       </div>
     </section>
     {viewer&&<Viewer images={viewer} close={()=>setViewer(null)}/>}

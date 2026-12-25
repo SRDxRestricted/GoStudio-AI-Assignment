@@ -3,7 +3,8 @@
 ## Version 1 — prototype
 
 - Describe a scene, review the image in a thread and refine it with a follow-up. Paste a public HTTPS image URL for a reference.
-- Try three illustrated prompts for free before choosing Live. Each live submission requires confirmation.
+- Explore four prompt examples on the landing page. Choose a theme and take any prompt into the studio.
+- Add a local photo by file picker, drop or paste. Each live submission requires confirmation.
 - Return to the last twelve chats in this browser. The app saves prompts and result URLs locally. URLs can expire.
 - Use one server-configured reviewer login. Only the server reads FAL_KEY.
 
@@ -11,14 +12,14 @@
 
 1. Durable per-account quotas and request recovery so a refresh or timeout cannot multiply charges.
 2. Store generated files privately so a creator can return after a provider URL expires.
-3. Direct image uploads so creators can edit a photo without hosting it first.
+3. Let creators crop uploaded photos before editing.
 4. Let creators select an earlier revision to branch from.
 
 ## Run locally
 
 Use Node 24 and npm. Run `npm install`, then `npm run dev`. Open http://127.0.0.1:3000.
 For local preview leave the password empty if none is configured. Choose a suggestion and press Preview.
-Preview shows the selected local illustration and never contacts fal. Editing the text changes the brief only.
+Preview displays a reference photo from Pexels and never contacts fal. The photos are credited in the gallery. Editing the text changes the brief only.
 Use View & save to enlarge a result. After a live edit, Compare shows the previous image alongside the new one.
 
 For live testing add these settings to the root .env, keeping your existing FAL_KEY entry.
@@ -35,6 +36,12 @@ Try “One minimalist coastal poster with a red sun.” Follow with “Change th
 A clarification or approval also counts as a request. Never commit a key or put credentials in a client variable.
 Use HTTPS for hosted access and share the reviewer login privately.
 
+## Photo editing
+
+Choose Add photo or drop or paste one still JPEG, PNG or WebP into the composer. The limit is 4 MB and 36 megapixels. Selecting a file switches to Live. It stays in the browser until you confirm an edit.
+
+The server checks the file, applies orientation, strips metadata and converts to WebP with a maximum side of 2560 pixels. It requests a one-hour lifetime for the fal reference upload. Treat the resulting URL as accessible by anyone who has it. This setting does not control generated outputs or conversation retention. History in the browser stores prompts and output links, never the original photo.
+
 ## Engineering notes
 
 Next.js App Router with JavaScript. The [fal Agent SDK](https://fal.ai/docs/documentation/agent/sdk/quickstart) runs in lib/chat.js.
@@ -47,6 +54,6 @@ Local storage is visible to anyone with access to the same browser profile, incl
 
 ## Verification
 
-Run `npm test` for offline tests and `npm run build` for a full installation check.
+Run `npm test` for offline tests and `npm run build` for a production check. The build uses Webpack to avoid Windows junction permission errors with Sharp.
 A two-turn live test returned distinct image URLs. Run `node --env-file=.env scripts/poster-links.js --models` to inspect that conversation. Live clarification handling remains unverified.
 If a request times out, check fal activity before sending another request.
