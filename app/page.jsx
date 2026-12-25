@@ -3,6 +3,9 @@ import {useState,useEffect,useRef} from 'react'
 import Landscape from './Landscape'
 import Home,{photos,source} from './Home'
 
+import Progress,{duration} from './Progress'
+import './interaction.css'
+
 const paths={
   moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
@@ -169,12 +172,23 @@ export default function Studio(){
       setError('Answer each question before continuing.');return
     }
     if(live && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
-    setWorking(pending?'Answers sent':prompt)
+    const start=performance.now()
+    const label=!live?'Loading preview':pending?'Continuing request':
+      (last?.conversation||reference||file)?'Editing image':'Generating image'
+    setWorking({start,label,text:pending?'Answers sent':prompt})
     lock.current=true;setBusy(true);setError('')
     try{
       const response=await post({...auth,prompt,reference,live,conversation:last?.conversation,pending,answers},file)
+      const images=live?response.images:[source(photo.id)]
+      if(images.length){
+        const img=new Image()
+        img.referrerPolicy='no-referrer'
+        img.src=images[0]
+        await Promise.race([img.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,4500))])
+      }
+      const elapsed=performance.now()-start
       const id=last?.id || crypto.randomUUID()
-      const next=[...turns,{...response,id,live,images:live?response.images:[source(photo.id)],prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
+      const next=[...turns,{...response,id,live,images,elapsed,prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
       setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
       const updated=[next,...history.filter(h=>h[0].id!==id)].slice(0,12)
       setHistory(updated)
@@ -249,7 +263,8 @@ export default function Studio(){
             const previous=turns.slice(0,i).findLast(t=>t.images.length)
             return <article key={i}>
               <p className="bubble">{turn.prompt}</p>
-              <div className="byline"><Brand/>{!turn.live&&<small>Sample</small>}</div>
+              <div className="byline"><Brand/>{!turn.live&&<small>Sample</small>}
+                {turn.elapsed!=null&&<time title="Elapsed time">{duration(turn.elapsed)}</time>}</div>
               <p>{turn.live?turn.text:'Preview shows a reference image. Switch to Live to generate or edit.'}</p>
               {turn.images.map((url,j)=>{
                 const item={turn,url}
@@ -269,7 +284,7 @@ export default function Studio(){
               {turn.warning&&<p role="alert">{turn.warning}</p>}
             </article>
           })}
-          {busy&&<><p className="bubble">{working}</p><p className="working" role="status">{live?'Working on your image':'Loading sample'}…</p></>}
+          {busy&&working&&<><p className="bubble">{working.text}</p><Progress {...working}/></>}
           <div ref={bottom}/>
         </section>}
         <footer>

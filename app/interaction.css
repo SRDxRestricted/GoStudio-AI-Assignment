@@ -1,0 +1,17 @@
+.rendering{border:1px solid var(--line);background:var(--panel);border-radius:6px;overflow:hidden}
+.contour{position:relative;height:clamp(142px,29dvh,280px);background:var(--side)}
+.contour svg{height:100%;width:100%;display:block}
+.contour path{animation:drift 4.8s ease-in-out infinite alternate;transform-origin:center;opacity:.54}
+.contour span{position:absolute;inset:14px auto auto 14px;width:12px;height:12px;border:solid var(--muted);border-width:1px 0 0 1px}
+.contour span:nth-of-type(even){left:auto;right:14px;transform:rotate(90deg)}
+.contour span:nth-of-type(n+3){top:auto;bottom:14px;transform:rotate(-90deg)}
+.contour span:last-child{transform:rotate(180deg)}
+@keyframes drift{
+  0%{transform:translateY(-12px) scale(1.25,.67) skewY(-3deg);opacity:.19}
+  50%{transform:translateY(12px) scale(1.04,1.04) skewY(1deg);opacity:.76}
+  100%{transform:translateY(-4px) scale(1.32,.84) skewY(3deg);opacity:.28}
+}
+.rendering .row{border-top:1px solid var(--line);padding:14px 19px;font-size:14px}
+.rendering time,.byline time{font:13px ui-monospace,Consolas,monospace;color:var(--muted);font-variant-numeric:tabular-nums}
+.byline time{margin-left:auto}
+@media(prefers-reduced-motion:reduce){.contour path{animation:none}}
