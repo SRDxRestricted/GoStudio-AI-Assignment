@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {lookup} from 'node:dns/promises'
 import {randomUUID} from 'node:crypto'
 import {handler, runAgent} from '../lib/chat.js'
+import {check, summary} from '../scripts/check-fal.js'
 
 // GoStudio's assignment email allows these two endpoints for this smoke test.
 const generate = 'fal-ai/flux/schnell'
@@ -25,7 +26,12 @@ function mockFal(t) {
 }
 
 function studio(env) {
-  const chat = handler(runAgent)
+  let details
+  const chat = handler(async (...args) => {
+    const response = await runAgent(...args)
+    details = summary(response)
+    return response
+  })
   return async data => {
     const response = await chat(new Request('http://localhost/api/chat', {
       method: 'POST', headers: {'content-type': 'application/json'},
@@ -35,7 +41,7 @@ function studio(env) {
     const result = await response.json()
     assert.equal(response.status, 200, result.error)
     assert.ok(!result.warning && !result.pending && result.images.length === 1,
-      'Expected one image. Check fal activity before retrying.')
+      (data.conversation ? 'Edit' : 'Generation') + ' expected one image. ' + JSON.stringify(details))
     return result
   }
 }
@@ -71,8 +77,28 @@ test('fal SDK uses the edit model for a first turn with a reference', async t =>
   assert.deepEqual(image, {type: 'input_image', image_url: reference})
 })
 
-// Explicit local opt-in only. Use a provider key restricted to the assigned models.
-test('paid generation and follow-up edit', {skip: process.env.RUN_FAL_SMOKE !== 'yes'}, async () => {
+test('diagnostic reads only the matching poster response and hides provider text', async t => {
+  const methods = []
+  const replies = [
+    {data: [{id: 'c'}]},
+    {data: [{type: 'input', response_id: 'r', input: 'User brief: One minimalist coastal poster with a red sun.'}]},
+    {id: 'r', status: 'failed', error: {code: 'model_unavailable', message: 'private'},
+      fal: {phase: 'finished', conversation_id: 'c', sequence_number: 1,
+        pending_input_ids: [], final_artifact_ids: []}, output: []}
+  ]
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    methods.push(options.method)
+    return Response.json(replies.shift())
+  })
+  const report = await check('fake')
+  assert.deepEqual(methods, ['GET', 'GET', 'GET'])
+  assert.equal(report.errorCode, 'model_unavailable')
+  assert.doesNotMatch(JSON.stringify(report), /private/)
+})
+
+// Require a dedicated invocation so a stale shell flag cannot make npm test spend credits.
+test('paid generation and follow-up edit', {skip: process.env.RUN_FAL_SMOKE !== 'yes' ||
+  !process.argv.includes('--paid')}, async () => {
   assert.ok(process.env.FAL_KEY, 'Missing FAL_KEY')
   await lookup('fal.ai')
   // Isolated in-process handler. Never enable the web server or persist credentials.
