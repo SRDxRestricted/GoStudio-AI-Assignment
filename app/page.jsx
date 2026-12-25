@@ -4,6 +4,7 @@ import Landscape from './Landscape'
 import Home,{photos,source} from './Home'
 
 import Progress,{duration} from './Progress'
+import Comparison from './Comparison'
 import './interaction.css'
 
 const paths={
@@ -40,6 +41,7 @@ function Art({turn,url}){
 
 function Viewer({images,close}){
   const dialog=useRef(null)
+  const [slider,setSlider]=useState(images.length===2)
   const [feedback,setFeedback]=useState('')
   useEffect(()=>{dialog.current.showModal()},[])
   async function save({turn,url},i){
@@ -57,12 +59,16 @@ function Viewer({images,close}){
   }
   return <dialog aria-label="Image viewer" ref={dialog} onClose={close} onClick={e=>{if(e.target===dialog.current)close()}}>
     <button className="close" aria-label="Close viewer" onClick={close}><Icon name="close"/></button>
-    <div className="gallery">{images.map((item,i)=><figure key={i}>
+    {images.length===2&&<div className="compareTools">
+      <button aria-pressed={slider} onClick={()=>setSlider(true)}>Slider</button>
+      <button aria-pressed={!slider} onClick={()=>setSlider(false)}>Side by side</button>
+    </div>}
+    {slider?<Comparison images={images}/>:<div className="gallery">{images.map((item,i)=><figure key={i}>
       <Art {...item}/>
       <figcaption>{images.length===2?(i?'After':'Before'):item.turn.live?'Generated image':'Sample image'}
         <button onClick={()=>save(item,i)}><Icon name="save"/>Save</button>
         {item.turn.scene==null&&<a href={item.url} target="_blank" rel="noreferrer">Open original</a>}
-      </figcaption></figure>)}</div>
+      </figcaption></figure>)}</div>}
     {feedback&&<p role="status">{feedback}</p>}
   </dialog>
 }
@@ -121,6 +127,14 @@ export default function Studio(){
   const [show,setShow]=useState(false)
   const [menu,setMenu]=useState(false)
   const [viewer,setViewer]=useState(null)
+  // Keep source photos in this tab only. Never serialize them into chat history.
+  const originals=useRef(new WeakMap())
+  function compare(turn,previous,item){
+    const input=originals.current.get(turn)
+    const url=input instanceof File ? URL.createObjectURL(input) : input
+    setViewer([url?{url,turn:{live:true,prompt:'Source photo'}}:{url:previous.images[0],turn:previous},item])
+  }
+  useEffect(()=>()=>{if(viewer?.[0].url.startsWith('blob:'))URL.revokeObjectURL(viewer[0].url)},[viewer])
   const [attach,setAttach]=useState(false)
   const [working,setWorking]=useState('')
   const editor=useRef(null)
@@ -189,6 +203,8 @@ export default function Studio(){
       const elapsed=performance.now()-start
       const id=last?.id || crypto.randomUUID()
       const next=[...turns,{...response,id,live,images,elapsed,prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
+      const original=file||reference||(pending&&originals.current.get(last))
+      if(original)originals.current.set(next.at(-1),original)
       setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
       const updated=[next,...history.filter(h=>h[0].id!==id)].slice(0,12)
       setHistory(updated)
@@ -274,7 +290,7 @@ export default function Studio(){
                   </button>
                   <div className="actions">
                     <button onClick={()=>setViewer([item])}><Icon name="expand"/>View &amp; save</button>
-                    {previous&&turn.live&&<button onClick={()=>setViewer([{turn:previous,url:previous.images[0]},item])}>
+                    {(originals.current.has(turn)||previous)&&turn.live&&<button onClick={()=>compare(turn,previous,item)}>
                       <Icon name="compare"/>Compare</button>}
                     {!pending&&<button disabled={busy} onClick={()=>{setPrompt(turn.prompt);editor.current?.focus()}}>
                       <Icon name="copy"/>Reuse prompt</button>}
