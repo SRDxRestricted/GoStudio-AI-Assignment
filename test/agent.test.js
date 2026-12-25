@@ -121,6 +121,28 @@ test('lookup follows both cursors and matches structured input with an unlinked 
   assert.ok(urls[4].pathname.endsWith('/responses/poster'))
 })
 
+test('text-only reply is opt-in and redacts credentials, emails and signed links', async t => {
+  const response = {id:'r', status:'completed', fal:{phase:'finished', conversation_id:'c',
+    sequence_number:1, pending_input_ids:[], final_artifact_ids:[]},
+    output:[{id:'m', type:'message', role:'assistant', content:[
+      {type:'output_text', text:'Model unavailable. fake-secret https://example.org/?signature=signed user@example.org token=private'},
+      {type:'fal.block', kind:'plan', fallback_text:'Review draft'}
+    ]}]}
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.method, 'GET')
+    if (String(url).includes('/responses/')) return Response.json(response)
+    if (String(url).includes('/items')) return Response.json({data:[
+      {type:'input', response_id:'r', input:'One minimalist coastal poster with a red sun.'}
+    ]})
+    return Response.json({data:[{id:'c'}]})
+  })
+  assert.equal((await check('fake-secret')).reply, undefined)
+  const report = await check('fake-secret', {showReply:true})
+  assert.equal(report.planCount, 1)
+  assert.match(report.reply, /Model unavailable/)
+  assert.doesNotMatch(report.reply, /fake-secret|example|signed|private/)
+})
+
 test('empty history reports zero visible conversations', async t => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({data: []}))
   assert.equal((await check('fake')).conversations, 0)
