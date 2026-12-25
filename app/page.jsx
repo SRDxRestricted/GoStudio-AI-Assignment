@@ -203,22 +203,52 @@ export default function Studio(){
   }
   async function send(e){
     e.preventDefault()
-    if(lock.current || blocked || (!pending && !prompt.trim())) return
+    const recover=e.nativeEvent.submitter?.value==='recover'
+    if(lock.current || (!recover && (blocked || (!pending && !prompt.trim())))) return
+    const key='frame:lookup:'+auth.user
+    let saved
+    try {saved=JSON.parse(sessionStorage.getItem(key))} catch {}
+    const brief=pending?'Answers sent':recover&&!prompt.trim()?saved?.prompt:prompt
+    const ticket=saved?.prompt===brief && saved?.chat===last?.id ? saved?.ticket : undefined
+    if(recover&&!ticket&&(!brief?.trim()||pending)){
+      setError('Paste the exact prompt you sent, then click Recover result. This uses no generation credits.')
+      editor.current?.focus()
+      return
+    }
     const form=new FormData(e.currentTarget)
     const answers=pending?.approval ? e.nativeEvent.submitter?.value ?? "reject" :
       pending?.questions.map(q=>({question_id:q.id,selected_option_ids:form.getAll(q.id),
         ...(form.get('text-'+q.id)?.trim()?{text:form.get('text-'+q.id).trim()}:{})}))
-    if(Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
+    if(!recover && Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
-    if(live && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
+    if(live && !recover && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
     const start=performance.now()
-    const label=!live?'Loading preview':pending?'Continuing request':
+    const label=recover?'Checking fal history':!live?'Loading preview':pending?'Continuing request':
       (last?.conversation||reference||file)?'Editing image':'Generating image'
-    setWorking({start,label,text:pending?'Answers sent':prompt})
+    setWorking({start,label,text:brief})
     lock.current=true;setBusy(true);setError('')
     try{
-      const response=await post({...auth,prompt,reference,live,conversation:last?.conversation,pending,answers},file)
+      const remember=ticket=>{
+        try{sessionStorage.setItem(key,JSON.stringify({prompt:brief,chat:last?.id,ticket}))}catch{}
+      }
+      if(live&&!recover)remember()
+      let response=recover
+        ? await post({...auth,recover:true,prompt:brief,ticket,conversation:last?.conversation})
+        : await post({...auth,prompt,reference,live,track:live,conversation:last?.conversation,pending,answers},file)
+      let failures=0
+      while(response.ticket){
+        remember(response.ticket)
+        if(performance.now()-start>120000)throw Error('Still waiting for fal. Use Recover result to check again.')
+        await new Promise(resolve=>setTimeout(resolve,2000))
+        try{
+          response=await post({...auth,recover:true,ticket:response.ticket})
+          failures=0
+        }catch(err){
+          if(++failures>=3 || err.message.startsWith('Please sign in'))
+            throw Error('Observation interrupted. Use Recover result to check again without generating twice.')
+        }
+      }
       const images=live?response.images:[source(photo.id)]
       if(images.length){
         const img=new Image()
@@ -228,7 +258,7 @@ export default function Studio(){
       }
       const elapsed=performance.now()-start
       const id=last?.id || crypto.randomUUID()
-      const next=[...turns,{...response,id,live,images,elapsed,prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
+      const next=[...turns,{...response,id,live,images,elapsed,prompt:pending&&!recover&&pending.approval?answers:brief}]
       const original=file||reference||(pending&&originals.current.get(last))
       if(original)originals.current.set(next.at(-1),original)
       setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
@@ -236,6 +266,7 @@ export default function Studio(){
       setHistory(updated)
       try {localStorage.setItem('frame:'+auth.user,JSON.stringify(updated))}
       catch {setError('Storage full. This chat is available until you close the page.')}
+      if(live)try{sessionStorage.removeItem(key)}catch{}
     } catch(err){setError(err.message)}
     finally{lock.current=false;setBusy(false)}
   }
@@ -356,6 +387,8 @@ export default function Studio(){
               <Icon name={attach?'close':'link'}/>{attach?'Remove':'URL'}</button>}
             <button className="accent" disabled={busy||blocked||!prompt.trim()}>{live?(last||reference||file?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
           </div></>}
+          {live&&access?.enabled&&<button type="submit" value="recover" className="reference"
+            formNoValidate disabled={busy}>Recover result · No credits used</button>}
           </form>
           <small className="notice">{live?availability+(blocked?'':' · You’ll confirm before using credits.'):'Preview is free. Select Live to generate or edit an image.'}</small>
         </footer>
