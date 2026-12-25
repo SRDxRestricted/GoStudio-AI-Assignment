@@ -39,9 +39,28 @@ export function summary(response) {
   }
 }
 
-export async function check(key) {
+function inspect(response, key) {
+  const report = summary(response)
+  const parts = response.output.filter(item => item.type === 'message').flatMap(item => item.content)
+  const plans = parts.filter(part => part.type === 'fal.block' && part.kind === 'plan')
+  const reply = (response.output_text || plans.map(plan => plan.fallback_text).join(' '))
+    .replaceAll(key, '[redacted]')
+    .replace(/(?:https?:\/\/|data:)\S+/gi, '[link]')
+    .replace(/\S+@\S+\.\S+/g, '[email]')
+    .replace(/\b(?:bearer\s+|(?:fal_key|api[_ -]?key|password|token)\s*[:=]\s*)\S+/gi, '[redacted]')
+    .replace(/[a-z0-9_+-]{24,}/gi, '[redacted]')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+    .trim().slice(0, 1000)
+  return {...report, planCount: plans.length, reply}
+}
+
+export async function check(key, {showReply = false} = {}) {
   if (!key) throw Error('Missing key')
   const {agent} = createFalClient({credentials: key, retry: {maxRetries: 0}})
+  async function report(id) {
+    const response = await agent.responses.retrieve(id, options)
+    return showReply ? inspect(response, key) : summary(response)
+  }
   const stats = {conversations: 0, inputs: 0, structured: 0, matchesWithoutId: 0, truncated: false}
   const conversations = agent.conversations
   for await (const chats of pages(opts => conversations.list(opts), 10, 3, stats)) {
@@ -57,7 +76,7 @@ export async function check(key) {
           stats.inputs++
           if (Array.isArray(item.input)) stats.structured++
           if (!matchesPoster(item.input)) continue
-          if (item.response_id) return summary(await agent.responses.retrieve(item.response_id, options))
+          if (item.response_id) return report(item.response_id)
           stats.matchesWithoutId++
         }
       }
@@ -66,7 +85,7 @@ export async function check(key) {
       const inputs = items.filter(item => item.type === 'input')
       if (!local.truncated && inputs.length === 1 && matchesPoster(inputs[0].input)) {
         const ids = new Set(items.map(item => item.response_id).filter(Boolean))
-        if (ids.size === 1) return summary(await agent.responses.retrieve([...ids][0], options))
+        if (ids.size === 1) return report([...ids][0])
       }
     }
   }
@@ -77,7 +96,7 @@ export async function check(key) {
 
 if (import.meta.main) {
   try {
-    console.log(await check(process.env.FAL_KEY))
+    console.log(await check(process.env.FAL_KEY, {showReply: process.argv.includes('--reply')}))
   } catch (error) {
     console.error('Read-only lookup failed.', !process.env.FAL_KEY ? 'Missing FAL_KEY' :
       error.status ?? error.cause?.cause?.code ?? 'Check network and key permissions.')
