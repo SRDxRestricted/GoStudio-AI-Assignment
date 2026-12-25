@@ -12,6 +12,20 @@ test('preview never calls provider',async()=>{
   const r=await handler(()=>{throw Error()})(req({live:false}),env)
   assert.deepEqual((await r.json()).images,['/sample.svg'])
 })
+test('live status reports remaining requests without secrets or charges',async()=>{
+  let calls=0
+  const chat=handler(()=>{calls++;return result})
+  assert.deepEqual(chat.status({FAL_KEY:'secret'}),{requiresPassword:false,enabled:false,remaining:0})
+  assert.deepEqual(chat.status(env),{requiresPassword:true,enabled:true,remaining:1})
+  assert.equal((await chat(req({login:true}),env)).status,200)
+  assert.equal((await chat(req({password:''}),env)).status,401)
+  assert.equal(chat.status(env).remaining,1)
+  assert.equal(calls,0)
+  assert.equal((await chat(req(),env)).status,200)
+  assert.equal(chat.status(env).remaining,0)
+  assert.equal((await chat(req(),env)).status,429)
+  assert.equal(calls,1)
+})
 test('live access requires login and explicit opt-in',async()=>{
   const chat=handler(()=>result)
   assert.equal((await chat(req({password:'wrong'}),env)).status,401)

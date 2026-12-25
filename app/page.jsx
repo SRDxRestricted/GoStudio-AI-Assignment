@@ -8,6 +8,13 @@ import PromptEditor from './PromptEditor'
 import Comparison from './Comparison'
 import './interaction.css'
 
+async function readStatus(){
+  try{
+    const res=await fetch('/api/chat',{cache:'no-store'})
+    return res.ok?await res.json():null
+  }catch{return null}
+}
+
 const paths={
   moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
@@ -85,6 +92,20 @@ export default function Studio(){
   const [error,setError]=useState('')
   const [photo,setPhoto]=useState(photos[0])
   const [inside,setInside]=useState(false)
+  const [access,setAccess]=useState(null)
+  useEffect(()=>{
+    if(!inside)return
+    let current=true
+    const refresh=()=>readStatus().then(status=>{if(current)setAccess(status)})
+    refresh()
+    window.addEventListener('focus',refresh)
+    return ()=>{current=false;window.removeEventListener('focus',refresh)}
+  },[inside,auth,live,busy])
+  const blocked=live && (!access?.enabled || !access.remaining)
+  const availability=!access?'Checking live access…':!access.enabled?
+    'Live is off. Configure the server key, reviewer password and ENABLE_LIVE.':
+    !access.remaining?'Live limit reached. Check fal usage before restarting the server.':
+    'Live ready · '+access.remaining+' request'+(access.remaining===1?'':'s')+' left'
   const [dark,setDark]=useState(true)
   const [file,setFile]=useState(null)
   const [preview,setPreview]=useState('')
@@ -159,6 +180,10 @@ export default function Studio(){
     const res=await fetch('/api/chat',options)
     if(res.status===413)throw Error('Photo too large. Choose an image up to 4 MB.')
     const json=await res.json()
+    if(res.status===401 && !data.login){
+      setAuth(null);setHistory([]);setTurns([]);setFile(null);setReference('')
+      throw Error('Please sign in again with your reviewer password.')
+    }
     if(!res.ok) throw Error(json.error)
     return json
   }
@@ -178,7 +203,7 @@ export default function Studio(){
   }
   async function send(e){
     e.preventDefault()
-    if(lock.current || (!pending && !prompt.trim())) return
+    if(lock.current || blocked || (!pending && !prompt.trim())) return
     const form=new FormData(e.currentTarget)
     const answers=pending?.approval ? e.nativeEvent.submitter?.value ?? "reject" :
       pending?.questions.map(q=>({question_id:q.id,selected_option_ids:form.getAll(q.id),
@@ -236,14 +261,14 @@ export default function Studio(){
         <input id="login" name="user" autoComplete="username" defaultValue="reviewer" required/>
         <label htmlFor="password">Password</label>
         <div className="secret"><input id="password" name="password" type={show?'text':'password'}
-          autoComplete="current-password" placeholder="Enter your password"/>
+          autoComplete="current-password" required={access?.requiresPassword} placeholder="Enter your password"/>
           <button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>
             <Icon name={show?'hide':'eye'}/></button></div>
         <button className="accent enter" disabled={busy}>{busy?'Opening…':'Open studio'}<Icon name="next"/></button>
         {error&&<p role="alert">{error}</p>}
-        <small>Leave blank if no local password is set.</small>
+        <small>{access?.requiresPassword?'Use your reviewer password.':'Leave blank if no local password is set.'}</small>
       </form>
-      <div className="credit">Preview is free of charge</div>
+      <div className="credit">{access?.enabled?availability:'Preview is free of charge'}</div>
     </section>
     <section className="showcase" aria-label="Reference photograph">
       <img src={source(photo.id)} alt={photo.prompt}/>
@@ -329,10 +354,10 @@ export default function Studio(){
               <Icon name="image"/>{file?'Replace photo':'Add photo'}</button>
             {live&&!file&&<button type="button" className="reference" disabled={busy} onClick={()=>{setAttach(!attach);setReference('')}}>
               <Icon name={attach?'close':'link'}/>{attach?'Remove':'URL'}</button>}
-            <button className="accent" disabled={busy||!prompt.trim()}>{live?(last||reference||file?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
+            <button className="accent" disabled={busy||blocked||!prompt.trim()}>{live?(last||reference||file?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
           </div></>}
           </form>
-          <small className="notice">{live?'You’ll confirm before Frame sends your request to fal and uses credits.':'Preview is free. Adding a photo switches to Live.'}</small>
+          <small className="notice">{live?availability+(blocked?'':' · You’ll confirm before using credits.'):'Preview is free. Select Live to generate or edit an image.'}</small>
         </footer>
         {!last&&!busy&&<section className="ideas"><h3>Try a prompt</h3>
           <div>{photos.slice(0,3).map(({id,title,prompt},i)=><button key={title} title={prompt} onClick={()=>choose(i)}>
