@@ -1,1 +1,0 @@
-# GoStudio-AI-Assignment
