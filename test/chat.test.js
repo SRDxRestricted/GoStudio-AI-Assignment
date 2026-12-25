@@ -35,3 +35,20 @@ test('retain response ID for clarification',()=>{
   const r=unpack({id:'resp',fal:{phase:'waiting_for_input'},pending_inputs:[{id:'p',questions:[{id:'q'}]}]})
   assert.equal(r.pending.response,'resp')
 })
+test('invalid live flags never spend the request allowance',async()=>{
+  let calls=0
+  const chat=handler(()=>{calls++;return result})
+  for(const live of ['false','true',1,null]){
+    assert.equal((await chat(req({live}),env)).status,400)
+  }
+  assert.equal(calls,0)
+  assert.equal((await chat(req(),env)).status,200)
+})
+test('show only final images when the SDK supplies final artifacts',()=>{
+  const final_artifacts=[
+    {media_type:'video',files:[{url:'https://example.com/movie.mp4'}]},
+    {files:[{url:'https://example.com/data',mime_type:'application/json'},
+      {url:'https://example.com/final',mime_type:'image/webp'}]}
+  ]
+  assert.deepEqual(unpack({...result,final_artifacts}).images,['https://example.com/final'])
+})
