@@ -96,6 +96,36 @@ test('diagnostic reads only the matching poster response and hides provider text
   assert.doesNotMatch(JSON.stringify(report), /private/)
 })
 
+test('lookup follows both cursors and matches structured input with an unlinked response', async t => {
+  const replies = [
+    {data: [], next_cursor: 'moreChats'},
+    {data: [{id: 'c'}]},
+    {data: [{type: 'input', response_id: null, input: [{role: 'user', content: [
+      {type: 'input_text', text: 'One minimalist coastal poster'},
+      {type: 'input_text', text: 'with a RED sun!'}
+    ]}]}], next_cursor: 'moreItems'},
+    {data: [{type: 'output', response_id: 'poster'}]},
+    {id: 'poster', status: 'completed', output: [], fal: {phase: 'finished',
+      conversation_id: 'c', sequence_number: 1, pending_input_ids: [], final_artifact_ids: []}}
+  ]
+  const urls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.method, 'GET')
+    urls.push(new URL(url))
+    return Response.json(replies.shift())
+  })
+  const report = await check('fake')
+  assert.equal(report.imageFiles, 0)
+  assert.equal(urls[1].searchParams.get('cursor'), 'moreChats')
+  assert.equal(urls[3].searchParams.get('cursor'), 'moreItems')
+  assert.ok(urls[4].pathname.endsWith('/responses/poster'))
+})
+
+test('empty history reports zero visible conversations', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({data: []}))
+  assert.equal((await check('fake')).conversations, 0)
+})
+
 // Require a dedicated invocation so a stale shell flag cannot make npm test spend credits.
 test('paid generation and follow-up edit', {skip: process.env.RUN_FAL_SMOKE !== 'yes' ||
   !process.argv.includes('--paid')}, async () => {
