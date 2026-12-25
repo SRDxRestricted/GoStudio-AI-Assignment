@@ -1,0 +1,51 @@
+# Frame · image studio
+
+## Version 1 — prototype
+
+- Describe a scene, review the image in a thread and refine it with a follow-up. Paste a public HTTPS image URL for a reference.
+- Try a fixed local sample for free before choosing Live. Each live submission requires confirmation.
+- Return to the last twelve chats in this browser. The app saves prompts and result URLs locally. URLs can expire.
+- Use one server-configured reviewer login. Only the server reads FAL_KEY.
+
+## Version 2 — priorities
+
+1. Durable per-account quotas and request recovery so a refresh or timeout cannot multiply charges.
+2. Store generated files privately so a creator can return after a provider URL expires.
+3. Direct image uploads so creators can edit a photo without hosting it first.
+4. Compare revisions side by side to choose the best version quickly.
+
+## Run locally
+
+Use Node 24 and npm. Run `npm install`, then `npm run dev`. Open http://127.0.0.1:3000.
+For local preview leave the password empty if none is configured. Choose a suggestion and press Preview.
+Every preview displays the same labelled illustration. No fal service is contacted.
+
+For live testing add these settings to the root .env, keeping your existing FAL_KEY entry.
+
+```dotenv
+STUDIO_USER=reviewer
+STUDIO_PASSWORD=replace-with-a-unique-private-password
+ENABLE_LIVE=true
+MAX_LIVE_REQUESTS=2
+```
+
+Restart the server. Sign in with those credentials, select Live and request one image.
+Try “One minimalist coastal poster with a red sun.” Follow with “Change the sun to gold.”
+A clarification or approval also counts as a request. Never commit a key or put credentials in a client variable.
+Use HTTPS for hosted access and share the reviewer login privately.
+
+## Engineering notes
+
+Next.js App Router with JavaScript. The [fal Agent SDK](https://fal.ai/docs/documentation/agent/sdk/quickstart) runs in lib/chat.js.
+The client sends a conversation ID for follow-ups. A pending answer resumes the existing response.
+The brief requests fal-ai/flux/schnell for a first image and google/nano-banana-2.1/edit for edits.
+These instructions are advisory. Use a provider key restricted to permitted models.
+A request may trigger multiple operations. The counter resets on restart and is independent per worker.
+Keep this local until durable quotas and access controls are in place.
+Local storage is visible to anyone with access to the same browser profile, including after logout.
+
+## Verification
+
+Run `npm test` for offline tests and `npm run build` for a full installation check.
+Live artifact mapping, clarification handling and generation still require a real SDK smoke test.
+If a request times out, check fal activity before sending another request.
