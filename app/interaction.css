@@ -35,8 +35,7 @@
 .draft .mirror,.draft textarea{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;letter-spacing:normal;line-height:1.5;font-family:inherit;font-weight:400;font-size:17px;padding:4px;tab-size:4;scrollbar-width:none}
 .draft .mirror{color:transparent;pointer-events:none;user-select:none;max-height:min(22dvh,180px);overflow:hidden}
 .draft textarea{position:absolute;inset:0;height:100%;background:transparent}
-.ghost,.rewrite{color:var(--muted)}
-.rewrite{font-size:15px;line-height:1.5;padding:5px 4px 5px 14px;border-left:1px solid var(--muted);overflow-wrap:anywhere}
+.composer .rewrite{color:var(--muted);font-size:15px;line-height:1.5;margin:8px 4px;padding:3px 0 3px 12px;border-left:1px solid var(--line);overflow-wrap:anywhere;max-height:18dvh;overflow-y:auto}
 .assist{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:3px 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .assist button,.assist [role=status]{font-size:12px;color:var(--muted);padding:6px 5px}
 .assist .enhance{margin-left:auto;color:var(--ink)}

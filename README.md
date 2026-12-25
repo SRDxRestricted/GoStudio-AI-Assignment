@@ -28,7 +28,7 @@ After a live edit, choose Compare. Drag the divider or focus it and use the arro
 
 Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it. Remote access requires a configured reviewer password.
 
-With Groq on, typing pauses of 550 ms can send the draft text for a continuation in either mode. The reference field, attachments, chat history and login credentials are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a full rewrite on demand. Use Tab or Accept to apply a suggestion and Escape to dismiss it. Enter sends only the text in the editor.
+With Groq on, a 550 ms typing pause requests a full rewrite below the draft in either mode. The reference field, attachments, chat history and login credentials are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a rewrite on demand. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
 
 Groq has a separate limit of 24 suggestions per minute per server process. Suggestions never start a fal generation.
 

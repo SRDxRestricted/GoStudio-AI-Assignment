@@ -9,16 +9,17 @@ const request=(changes={},host='localhost')=>new Request('http://'+host+'/api/en
 })
 const response=content=>Response.json({choices:[{message:{content}}]})
 
-test('send only draft text and instructions to Groq and remove a repeated prefix',async()=>{
+test('automatic enhancement returns the complete replacement, including a shared prefix',async()=>{
   const suggest=createEnhancer(async(url,options)=>{
     assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')
     assert.equal(options.headers.Authorization,'Bearer server-key')
     assert.doesNotMatch(options.body,/login-secret|private-photo|server-key|reviewer/)
     assert.equal(JSON.parse(options.body).messages[1].content,'A misty lake')
+    assert.match(JSON.parse(options.body).messages[0].content,/Rewrite the whole prompt/)
     return response('A misty lake, reflecting pine trees.')
   })
   const result=await suggest(request({reference:'private-photo'}),env)
-  assert.deepEqual(await result.json(),{suggestion:', reflecting pine trees.'})
+  assert.deepEqual(await result.json(),{suggestion:'A misty lake, reflecting pine trees.'})
 })
 
 test('rewrite preserves full text and uses instructions for edits',async()=>{
@@ -28,7 +29,7 @@ test('rewrite preserves full text and uses instructions for edits',async()=>{
     assert.match(system,/requested change/)
     return response('A misty lake at sunrise.')
   })
-  const result=await suggest(request({editing:true,rewrite:true}),env)
+  const result=await suggest(request({editing:true}),env)
   assert.equal((await result.json()).suggestion,'A misty lake at sunrise.')
 })
 
@@ -43,7 +44,7 @@ test('block invalid requests before provider dispatch',async()=>{
 })
 
 test('reject excessive completions and suppress provider error details',async()=>{
-  const tooLong=createEnhancer(async()=>response('an extra phrase'))
+  const tooLong=createEnhancer(async()=>response('y'.repeat(1601)))
   const result=await tooLong(request({prompt:'x'.repeat(1599)}),env)
   assert.equal((await result.json()).suggestion,'')
   const fail=createEnhancer(async()=>{throw Error('server-key')})
