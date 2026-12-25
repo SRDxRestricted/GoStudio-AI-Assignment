@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createEnhancer} from '../lib/enhance.js'
+
+const env={GROQ_KEY:'server-key',STUDIO_PASSWORD:'login-secret'}
+const request=(changes={},host='localhost')=>new Request('http://'+host+'/api/enhance',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({prompt:'A misty lake',user:'reviewer',password:'login-secret',...changes})
+})
+const response=content=>Response.json({choices:[{message:{content}}]})
+
+test('send only draft text and instructions to Groq and remove a repeated prefix',async()=>{
+  const suggest=createEnhancer(async(url,options)=>{
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')
+    assert.equal(options.headers.Authorization,'Bearer server-key')
+    assert.doesNotMatch(options.body,/login-secret|private-photo|server-key|reviewer/)
+    assert.equal(JSON.parse(options.body).messages[1].content,'A misty lake')
+    return response('A misty lake, reflecting pine trees.')
+  })
+  const result=await suggest(request({reference:'private-photo'}),env)
+  assert.deepEqual(await result.json(),{suggestion:', reflecting pine trees.'})
+})
+
+test('rewrite preserves full text and uses instructions for edits',async()=>{
+  const suggest=createEnhancer(async(url,options)=>{
+    const system=JSON.parse(options.body).messages[0].content
+    assert.match(system,/Rewrite the whole prompt/)
+    assert.match(system,/requested change/)
+    return response('A misty lake at sunrise.')
+  })
+  const result=await suggest(request({editing:true,rewrite:true}),env)
+  assert.equal((await result.json()).suggestion,'A misty lake at sunrise.')
+})
+
+test('block invalid requests before provider dispatch',async()=>{
+  let calls=0
+  const suggest=createEnhancer(()=>{calls++})
+  assert.equal((await suggest(request({password:'incorrect'}),env)).status,401)
+  assert.equal((await suggest(request({},'example.org'),{GROQ_KEY:'test'})).status,401)
+  assert.equal((await suggest(request(),{})).status,503)
+  assert.equal((await suggest(request({prompt:'x'.repeat(1601)}),env)).status,400)
+  assert.equal(calls,0)
+})
+
+test('reject excessive completions and suppress provider error details',async()=>{
+  const tooLong=createEnhancer(async()=>response('an extra phrase'))
+  const result=await tooLong(request({prompt:'x'.repeat(1599)}),env)
+  assert.equal((await result.json()).suggestion,'')
+  const fail=createEnhancer(async()=>{throw Error('server-key')})
+  const error=await fail(request(),env)
+  assert.equal(error.status,503)
+  assert.doesNotMatch(await error.text(),/server-key/)
+})
+
+test('suggestion rate limit is independent and stops at 24 calls',async()=>{
+  let count=0
+  const suggest=createEnhancer(async()=>{count++;return response('at sunrise')})
+  for(let i=0;i<24;i++)assert.equal((await suggest(request(),env)).status,200)
+  assert.equal((await suggest(request(),env)).status,429)
+  assert.equal(count,24)
+})

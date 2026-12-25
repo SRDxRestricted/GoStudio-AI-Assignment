@@ -29,3 +29,18 @@
 .split input[type=range]{position:absolute;inset:0;opacity:0;margin:0;padding:0;cursor:ew-resize;width:100%;height:100%;touch-action:pan-y}
 .split:has(:focus-visible) .divider span{outline:2px solid white;outline-offset:4px}
 @media(max-width:540px){.split{width:min(86vw,calc(62dvh * var(--ratio)))}}
+
+.draft{position:relative;min-height:72px}
+.session .draft{min-height:52px}
+.draft .mirror,.draft textarea{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;letter-spacing:normal;line-height:1.5;font-family:inherit;font-weight:400;font-size:17px;padding:4px;tab-size:4;scrollbar-width:none}
+.draft .mirror{color:transparent;pointer-events:none;user-select:none;max-height:min(22dvh,180px);overflow:hidden}
+.draft textarea{position:absolute;inset:0;height:100%;background:transparent}
+.ghost,.rewrite{color:var(--muted)}
+.rewrite{font-size:15px;line-height:1.5;padding:5px 4px 5px 14px;border-left:1px solid var(--muted);overflow-wrap:anywhere}
+.assist{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:3px 0 10px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.assist button,.assist [role=status]{font-size:12px;color:var(--muted);padding:6px 5px}
+.assist .enhance{margin-left:auto;color:var(--ink)}
+.assist kbd{border:1px solid var(--line);padding:1px 5px;border-radius:3px;font:12px Arial,sans-serif}
+.assist button:hover{color:var(--ink)}
+@media(max-width:500px){.assist{gap:2px}.assist button{padding:6px 3px}.assist [role=status]:not(:empty){max-width:48%}}
+

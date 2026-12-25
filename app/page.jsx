@@ -4,6 +4,7 @@ import Landscape from './Landscape'
 import Home,{photos,source} from './Home'
 
 import Progress,{duration} from './Progress'
+import PromptEditor from './PromptEditor'
 import Comparison from './Comparison'
 import './interaction.css'
 
@@ -319,10 +320,8 @@ export default function Studio(){
           {file&&<div className="uploadPreview">
             {preview&&<img src={preview} alt="Selected photo"/>}<div><strong>{file.name}</strong><small>On this device until you confirm</small></div>
             <button type="button" aria-label="Remove photo" disabled={busy} onClick={()=>setFile(null)}><Icon name="close"/></button></div>}
-          <textarea ref={editor} required maxLength={1600} disabled={busy} aria-label="Image brief" value={prompt}
-          onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();pick(e.clipboardData.files[0])}}}
-          placeholder={(last||file||attach)&&live?'What would you like to change?':'Describe the image you have in mind…'} onChange={e=>setPrompt(e.target.value)}
-          onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form.requestSubmit()}}}/>
+          <PromptEditor key={last?.id||'new'} auth={auth} value={prompt} change={setPrompt} busy={busy} pick={pick} editor={editor}
+            editing={Boolean(live&&(last?.conversation||file||attach))}/>
           {live&&attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
             disabled={busy} onChange={e=>setReference(e.target.value)}/>}
           <div className="row">

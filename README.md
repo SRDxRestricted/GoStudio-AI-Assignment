@@ -20,7 +20,17 @@
 Use Node 24 and npm. Run `npm install`, then `npm run dev`. Open http://127.0.0.1:3000.
 For local preview leave the password empty if none is configured. Choose a suggestion and press Preview.
 Preview displays a reference photo from Pexels and never contacts fal. The photos are credited in the gallery. Editing the text changes the brief only.
-Use View & save to enlarge a result. After a live edit, Compare shows the previous image alongside the new one.
+Use View & save to enlarge a result. During generation the contour animation shows activity and a timer measures the wait, including image loading. The final time stays in the thread.
+
+After a live edit, choose Compare. Drag the divider or focus it and use the arrow keys. Double-click to recenter. Side by side shows both images in full. Local originals are available for comparison in the current session only.
+
+## Prompt suggestions
+
+Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it. Remote access requires a configured reviewer password.
+
+With Groq on, typing pauses of 550 ms can send the draft text for a continuation in either mode. The reference field, attachments, chat history and login credentials are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a full rewrite on demand. Use Tab or Accept to apply a suggestion and Escape to dismiss it. Enter sends only the text in the editor.
+
+Groq has a separate limit of 24 suggestions per minute per server process. Suggestions never start a fal generation.
 
 For live testing add these settings to the root .env, keeping your existing FAL_KEY entry.
 
