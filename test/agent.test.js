@@ -61,9 +61,12 @@ test('fal SDK requests Schnell then Nano Banana edit in the same conversation', 
   const requests = mockFal(t)
   await generateAndEdit(offline)
   assert.equal(requests.length, 2)
-  assert.ok(requests[0].input.includes('using only ' + generate + '.'))
+  assert.equal(requests[0].input, 'Please create one image. One minimalist coastal poster with a red sun.')
+  assert.deepEqual(requests[0].fal.generation_settings_overrides.preferredModels,
+    {'text-to-image': generate})
   assert.equal(requests[0].conversation, undefined)
-  assert.ok(requests[1].input.includes('using only ' + edit + '.'))
+  assert.equal(requests[1].input, 'Please edit this image with ' + edit + '. Change only the sun to gold.')
+  assert.equal(requests[1].fal, undefined)
   assert.equal(requests[1].conversation, 'studio-test')
 })
 
@@ -73,7 +76,8 @@ test('fal SDK uses the edit model for a first turn with a reference', async t =>
   await studio(offline)({prompt: 'Make the sun gold.', reference})
   assert.equal(requests.length, 1)
   const [text, image] = requests[0].input[0].content
-  assert.ok(text.text.includes('using only ' + edit + '.'))
+  assert.equal(text.text, 'Please edit this image with ' + edit + '. Make the sun gold.')
+  assert.equal(requests[0].fal, undefined)
   assert.deepEqual(image, {type: 'input_image', image_url: reference})
 })
 
