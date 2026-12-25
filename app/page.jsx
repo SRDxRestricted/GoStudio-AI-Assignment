@@ -1,9 +1,64 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
+import Landscape,{scenes} from './Landscape'
 
-const examples = ['A coastal print with a vermilion sun and layered mountains',
-  'A cobalt glass bottle on travertine, hard afternoon shadows',
-  'A quiet street in Kyoto at dusk, shot on 35mm film']
+const paths={
+  next:'M4 12h16m-7-7 7 7-7 7', prev:'M20 12H4m7 7-7-7 7-7',
+  up:'M12 20V4m-7 7 7-7 7 7', plus:'M5 12h14M12 5v14',
+  eye:'M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  hide:'M3 3l18 18M9 5q7-2 13 7l-3 3M5 8l-3 4q6 9 13 6',
+  exit:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+  menu:'M3 6h18M3 12h18M3 18h18', close:'M5 5l14 14M19 5 5 19',
+  expand:'M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6',
+  save:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  image:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 9h.1',
+  arrow:'M5 19 19 5M6 5h13v13',
+  compare:'M9 4H3v16h6m6 0h6V4h-6M12 2v20',
+  chat:'M4 4h16v13H9l-5 4z', copy:'M8 8h12v13H8zM4 16H3V3h12v1',
+}
+function Icon({name}){
+  return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>
+}
+function Brand(){
+  return <div className="brand"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
+    <path d="M2 2h28l-6 7H2zM2 12h20l-6 7H2zM2 22h11l-7 8H2z"/></svg>Frame</div>
+}
+function Art({turn,url}){
+  const [failed,setFailed]=useState(false)
+  if(turn.scene!=null && !turn.live) return <Landscape index={turn.scene}/>
+  return failed?<span>Image unavailable. The link may have expired.</span>:
+    <img src={url} alt={turn.prompt} referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
+}
+
+function Viewer({images,close}){
+  const dialog=useRef(null)
+  const [feedback,setFeedback]=useState('')
+  useEffect(()=>{dialog.current.showModal()},[])
+  async function save({turn,url},i){
+    try {
+      const art=dialog.current.querySelectorAll('figure')[i].querySelector('.landscape')
+      const response=art?null:await fetch(url,{referrerPolicy:'no-referrer'})
+      if(response && !response.ok)throw Error()
+      const blob=art?new Blob([new XMLSerializer().serializeToString(art)],{type:'image/svg+xml'}):await response.blob()
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(blob)
+      link.download='Frame-'+(turn.live?'image':'sample')+'.'+(blob.type.split('/')[1]?.split('+')[0]||'png')
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    }catch{setFeedback('Download unavailable. Open the original to save it from your browser.')}
+  }
+  return <dialog aria-label="Image viewer" ref={dialog} onClose={close} onClick={e=>{if(e.target===dialog.current)close()}}>
+    <button className="close" aria-label="Close viewer" onClick={close}><Icon name="close"/></button>
+    <div className="gallery">{images.map((item,i)=><figure key={i}>
+      <Art {...item}/>
+      <figcaption>{images.length===2?(i?'After':'Before'):item.turn.live?'Generated image':'Sample illustration'}
+        <button onClick={()=>save(item,i)}><Icon name="save"/>Save</button>
+        {item.turn.live&&<a href={item.url} target="_blank" rel="noreferrer">Open original</a>}
+      </figcaption></figure>)}</div>
+    {feedback&&<p role="status">{feedback}</p>}
+  </dialog>
+}
 
 export default function Studio(){
   const [auth,setAuth]=useState(null)
@@ -14,6 +69,13 @@ export default function Studio(){
   const [reference,setReference]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [scene,setScene]=useState(0)
+  const [show,setShow]=useState(false)
+  const [menu,setMenu]=useState(false)
+  const [viewer,setViewer]=useState(null)
+  const [attach,setAttach]=useState(false)
+  const [working,setWorking]=useState('')
+  const editor=useRef(null)
   const bottom=useRef(null)
   const lock=useRef(false)
   const last=turns.at(-1)
@@ -28,34 +90,37 @@ export default function Studio(){
     return json
   }
   function reset(){
-    setTurns([]); setError(''); setReference(''); setPrompt('')
+    setMenu(false); setAttach(false); setTurns([]); setError(''); setReference(''); setPrompt('')
   }
   async function login(e){
     e.preventDefault()
+    if(busy)return
+    setBusy(true)
     const values=Object.fromEntries(new FormData(e.currentTarget))
     try{
       await post({...values,login:true})
-      setAuth(values);reset()
+      setAuth(values);reset();setShow(false)
       try {setHistory(JSON.parse(localStorage.getItem('frame:'+values.user)||'[]'))} catch {}
-    } catch(err){setError(err.message)}
+    } catch(err){setError(err.message)} finally{setBusy(false)}
   }
   async function send(e){
     e.preventDefault()
-    if(lock.current) return
+    if(lock.current || (!pending && !prompt.trim())) return
     const form=new FormData(e.currentTarget)
-    const answers=pending?.approval ? e.nativeEvent.submitter.value :
+    const answers=pending?.approval ? e.nativeEvent.submitter?.value ?? "reject" :
       pending?.questions.map(q=>({question_id:q.id,selected_option_ids:form.getAll(q.id),
         ...(form.get('text-'+q.id)?.trim()?{text:form.get('text-'+q.id).trim()}:{})}))
     if(Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
     if(live && !confirm('Send this turn to fal? Live requests may consume credits.')) return
+    setWorking(pending?'Answers sent':prompt)
     lock.current=true;setBusy(true);setError('')
     try{
       const response=await post({...auth,prompt,reference,live,conversation:last?.conversation,pending,answers})
       const id=last?.id || crypto.randomUUID()
-      const next=[...turns,{...response,id,live,prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
-      setTurns(next);setPrompt('');setReference('')
+      const next=[...turns,{...response,id,live,scene:live?undefined:scene,prompt:pending ? (pending.approval?answers:'Answers sent') : prompt}]
+      setAttach(false);setTurns(next);setPrompt('');setReference('')
       const updated=[next,...history.filter(h=>h[0].id!==id)].slice(0,12)
       setHistory(updated)
       try {localStorage.setItem('frame:'+auth.user,JSON.stringify(updated))}
@@ -63,50 +128,126 @@ export default function Studio(){
     } catch(err){setError(err.message)}
     finally{lock.current=false;setBusy(false)}
   }
-  if(!auth)return <main className="gate"><form onSubmit={login}>
-    <strong>◒ Frame</strong><h1>Image studio</h1>
-    <label>Login ID<input name="user" defaultValue="reviewer" required/></label>
-    <label>Password<input type="password" name="password" placeholder="Optional in local preview"/></label>
-    <button className="accent">Open studio →</button><p role="alert">{error}</p>
-    <small>Preview uses a sample image. No fal credits required.</small>
-  </form></main>
-  return <main>
-    <header><strong>◒ Frame</strong>
-      <select aria-label="Generation mode" disabled={busy} value={live?'live':'preview'}
-        onChange={e=>{reset();setLive(e.target.value==='live')}}>
-        <option value="preview">Preview · free</option><option value="live">Live · fal</option>
-      </select>
-      <button disabled={busy} onClick={reset}>＋ New chat</button>
-      <button disabled={busy} onClick={()=>{reset();setAuth(null);setHistory([]);setLive(false)}}>Sign out</button>
-    </header>
-    <section>
-      {history.length>0 && <select aria-label="Recent chats" disabled={busy} value="" onChange={e=>{
-        const h=history[Number(e.target.value)];reset();setTurns(h);setLive(h[0].live)
-      }}><option value="" disabled>Recent chats on this device</option>
-        {history.map((h,i)=><option key={h[0].id} value={i}>{h[0].live?'Live':'Preview'} · {h[0].prompt.slice(0,42)}</option>)}</select>}
-      {!turns.length && !busy && <article><small>01 / CREATIVE BRIEF</small>
-        <h1>What do you see?</h1><p>Describe the subject, light and mood. Start with a suggestion or write your own.</p>
-        {examples.map(x=><button className="idea" key={x} onClick={()=>setPrompt(x)}>{x} ↗</button>)}</article>}
-      {turns.map((t,i)=><div key={i}><p className="bubble">{t.prompt}</p>
-        <b>◒ Frame</b><p>{t.text}</p>{t.images.map((url,j)=><a key={j} href={url} target="_blank" rel="noreferrer">
-          <img src={url} referrerPolicy="no-referrer" alt={t.prompt}/>Open full image ↗</a>)}
-        <p role="alert">{t.warning}</p></div>)}
-      {busy && <p role="status">Working on your brief…</p>}
-      <p role="alert">{error}</p><div ref={bottom}/>
+
+  function choose(i){
+    setScene(i);setPrompt(scenes[i][1]);editor.current?.focus()
+  }
+  function mode(next){
+    if(next===live)return
+    if(turns.length) reset()
+    if(!next){setReference('');setAttach(false)}
+    setLive(next)
+  }
+  if(!auth)return <main className="gate">
+    <section className="login">
+      <Brand/>
+      <form onSubmit={login}>
+        <h1>Welcome back<span>.</span></h1>
+        <p>Sign in to your image studio.</p>
+        <label htmlFor="login">Login ID</label>
+        <input id="login" name="user" autoComplete="username" defaultValue="reviewer" required/>
+        <label htmlFor="password">Password</label>
+        <div className="secret"><input id="password" name="password" type={show?'text':'password'}
+          autoComplete="current-password" placeholder="Enter your password"/>
+          <button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>
+            <Icon name={show?'hide':'eye'}/></button></div>
+        <button className="accent enter" disabled={busy}>{busy?'Opening…':'Open studio'}<Icon name="next"/></button>
+        {error&&<p role="alert">{error}</p>}
+        <small>Leave blank if no local password is set.</small>
+      </form>
+      <div className="credit"><span/> Preview is free of charge</div>
     </section>
-    <footer><form onSubmit={send} key={pending?.id || 'brief'}>
+    <section className="showcase" aria-label="Sample illustrations">
+      <Landscape index={scene}/>
+      <div className="caption">
+        <div aria-live="polite"><small>0{scene+1} &nbsp; / &nbsp; 03</small><h2>{scenes[scene][0]}</h2></div>
+        <button aria-label="Previous illustration" onClick={()=>setScene((scene+2)%3)}><Icon name="prev"/></button>
+        <button aria-label="Next illustration" onClick={()=>setScene((scene+1)%3)}><Icon name="next"/></button>
+      </div>
+    </section>
+  </main>
+  return <main className="studio" onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
+    {menu&&<button aria-label="Dismiss sidebar" className="shade" onClick={()=>setMenu(false)}/>}
+    <aside className={menu?'visible':''}>
+      <div className="row"><Brand/><button className="mobile" aria-label="Close sidebar" onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
+      <button className="new" disabled={busy} onClick={reset}><Icon name="plus"/>New chat</button>
+      <h3>Recent chats</h3>
+      <nav aria-label="Recent chats">{history.length===0&&<p>Chats you start on this device will appear here.</p>}
+      {history.map(h=><button key={h[0].id} disabled={busy} className={last?.id===h[0].id?'current':''}
+        title={h[0].prompt} onClick={()=>{reset();setTurns(h);setLive(h[0].live);setScene(h[0].scene??0)}}>
+        <Icon name="chat"/><span>{h[0].prompt}</span>{h[0].live&&<i/>}</button>)}</nav>
+      <div className="profile"><b>{auth.user[0].toUpperCase()}</b><span>{auth.user}</span>
+        <button aria-label="Sign out" title="Sign out" disabled={busy}
+          onClick={()=>{reset();setAuth(null);setHistory([]);setLive(false);setScene(0)}}><Icon name="exit"/></button></div>
+    </aside>
+    <section className="workspace">
+      <header><button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
+        <strong>{last?turns[0].prompt:'Image studio'}</strong>
+        <div className="switch" role="group" aria-label="Generation mode">
+          <button disabled={busy} aria-pressed={!live} onClick={()=>mode(false)}>Preview</button>
+          <button disabled={busy} aria-pressed={live} onClick={()=>mode(true)}><i/>Live</button>
+        </div>
+        <button className="mobile" disabled={busy} aria-label="New chat" onClick={reset}><Icon name="plus"/></button>
+      </header>
+      <div className={last||busy?'session':'welcome'}>
+        {!last&&!busy?<h1>What will you <em>create?</em></h1>:
+        <section className="thread" aria-label="Conversation">
+          {turns.map((turn,i)=>{
+            const previous=turns.slice(0,i).findLast(t=>t.images.length)
+            return <article key={i}>
+              <p className="bubble">{turn.prompt}</p>
+              <div className="byline"><Brand/>{!turn.live&&<small>Sample</small>}</div>
+              <p>{turn.live?turn.text:'Preview shows a fixed illustration. Switch to Live to generate or edit.'}</p>
+              {turn.images.map((url,j)=>{
+                const item={turn,url}
+                return <div key={j} className="result">
+                  <button className="art" aria-label="Enlarge image" onClick={()=>setViewer([item])}>
+                    <Art {...item}/><span><Icon name="expand"/></span>
+                  </button>
+                  <div className="actions">
+                    <button onClick={()=>setViewer([item])}><Icon name="expand"/>View &amp; save</button>
+                    {previous&&turn.live&&<button onClick={()=>setViewer([{turn:previous,url:previous.images[0]},item])}>
+                      <Icon name="compare"/>Compare</button>}
+                    {!pending&&<button disabled={busy} onClick={()=>{setPrompt(turn.prompt);editor.current?.focus()}}>
+                      <Icon name="copy"/>Reuse prompt</button>}
+                  </div>
+                </div>
+              })}
+              {turn.warning&&<p role="alert">{turn.warning}</p>}
+            </article>
+          })}
+          {busy&&<><p className="bubble">{working}</p><p className="working" role="status">{live?'Working on your image':'Loading sample'}…</p></>}
+          <div ref={bottom}/>
+        </section>}
+        <footer>
+          {error&&<p role="alert">{error}</p>}
+          <form className="composer" onSubmit={send} key={pending?.id || 'brief'}>
       {pending ? pending.approval ? <><p>Allow the agent to continue?</p>
         <button disabled={busy} value="reject">Reject</button><button disabled={busy} value="approve">Approve</button></> :
         <>{pending.questions.map(q=><fieldset key={q.id}><legend>{q.text || q.question}</legend>
           {q.options?.map(o=><label key={o.id}><input type={q.multiple?'checkbox':'radio'} name={q.id} value={o.id}/>{o.label || o.text}</label>)}
           {q.allow_text && <input name={'text-'+q.id} placeholder="Your answer"/>}</fieldset>)}
           <button className="accent" disabled={busy}>Continue</button></> :
-        <><textarea required maxLength={1600} disabled={busy} aria-label="Image brief" value={prompt}
-          placeholder={last?'What should change?':'Describe an image…'} onChange={e=>setPrompt(e.target.value)}
+
+        <><textarea ref={editor} required maxLength={1600} disabled={busy} aria-label="Image brief" value={prompt}
+          placeholder={last&&live?'What would you like to change?':'Describe the image you have in mind…'} onChange={e=>setPrompt(e.target.value)}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form.requestSubmit()}}}/>
-        <div className="row">{live?<input type="url" aria-label="Reference image URL" placeholder="Optional HTTPS image URL" value={reference}
-          disabled={busy} onChange={e=>setReference(e.target.value)}/>:<small>Sample only · no credits used</small>}
-          <button className="accent" disabled={busy||!prompt.trim()}>{live?'Send':'Preview'} ↑</button></div></>}
-    </form></footer>
+          {live&&attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
+            disabled={busy} onChange={e=>setReference(e.target.value)}/>}
+          <div className="row">
+            {live?<button type="button" className="reference" disabled={busy} onClick={()=>{setAttach(!attach);setReference('')}}>
+              <Icon name={attach?'close':'image'}/>{attach?'Remove reference':'Add reference'}</button>:
+              <small className="credit"><span/>Free sample · No credits</small>}
+            <button className="accent" disabled={busy||!prompt.trim()}>{live?(last||reference?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
+          </div></>}
+          </form>
+          {live&&<small className="notice">Live requests use fal credits. You’ll confirm before sending.</small>}
+        </footer>
+        {!last&&!busy&&<section className="ideas"><h3>Try a prompt</h3>
+          <div>{scenes.map(([title,brief],i)=><button key={title} title={brief} onClick={()=>choose(i)}>
+            <Landscape index={i}/><span>{title}<Icon name="arrow"/></span></button>)}</div></section>}
+      </div>
+    </section>
+    {viewer&&<Viewer images={viewer} close={()=>setViewer(null)}/>}
   </main>
 }
