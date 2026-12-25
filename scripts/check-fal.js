@@ -1,8 +1,27 @@
 import {createFalClient} from '@fal-ai/client'
 import {unpack} from '../lib/chat.js'
 
-const brief = 'One minimalist coastal poster with a red sun.'
+const brief = 'one minimalist coastal poster with a red sun'
 const options = {timeoutMs: 10000}
+
+function matchesPoster(input) {
+  const text = typeof input === 'string' ? input : Array.isArray(input)
+    ? input.flatMap(message => message.content ?? [])
+      .filter(part => part.type === 'input_text').map(part => part.text).join(' ')
+    : ''
+  return text.toLowerCase().replace(/[^a-z]+/g, ' ').trim().includes(brief)
+}
+
+async function* pages(list, limit, maxPages, stats) {
+  let cursor
+  for (let i = 0; i < maxPages; i++) {
+    const page = await list({...options, limit, cursor})
+    yield page.data
+    if (!page.next_cursor) return
+    cursor = page.next_cursor
+  }
+  stats.truncated = true
+}
 
 export function summary(response) {
   const result = unpack(response)
@@ -23,14 +42,37 @@ export function summary(response) {
 export async function check(key) {
   if (!key) throw Error('Missing key')
   const {agent} = createFalClient({credentials: key, retry: {maxRetries: 0}})
-  const chats = await agent.conversations.list({...options, limit: 5})
-  for (const chat of chats.data) {
-    const items = await agent.conversations.items.list(chat.id, {...options, limit: 20})
-    const match = items.data.find(item => item.type === 'input' &&
-      typeof item.input === 'string' && item.input.endsWith('User brief: ' + brief))
-    if (match) return summary(await agent.responses.retrieve(match.response_id, options))
+  const stats = {conversations: 0, inputs: 0, structured: 0, matchesWithoutId: 0, truncated: false}
+  const conversations = agent.conversations
+  for await (const chats of pages(opts => conversations.list(opts), 10, 3, stats)) {
+    for (const chat of chats) {
+      stats.conversations++
+      const list = opts => conversations.items.list(chat.id, opts)
+      const items = []
+      const local = {truncated: false}
+      for await (const batch of pages(list, 50, 3, local)) {
+        items.push(...batch)
+        for (const item of batch) {
+          if (item.type !== 'input') continue
+          stats.inputs++
+          if (Array.isArray(item.input)) stats.structured++
+          if (!matchesPoster(item.input)) continue
+          if (item.response_id) return summary(await agent.responses.retrieve(item.response_id, options))
+          stats.matchesWithoutId++
+        }
+      }
+      stats.truncated ||= local.truncated
+      // Associate an unlinked input only when the entire thread has one unambiguous turn.
+      const inputs = items.filter(item => item.type === 'input')
+      if (!local.truncated && inputs.length === 1 && matchesPoster(inputs[0].input)) {
+        const ids = new Set(items.map(item => item.response_id).filter(Boolean))
+        if (ids.size === 1) return summary(await agent.responses.retrieve([...ids][0], options))
+      }
+    }
   }
-  return {message: 'No matching poster request found in the five conversations checked.'}
+  return {...stats, message: !stats.conversations ? 'No conversations visible to this key.'
+    : stats.matchesWithoutId ? 'Poster found without a unique response ID.'
+    : 'Poster prompt not found in the visible inputs checked.'}
 }
 
 if (import.meta.main) {
