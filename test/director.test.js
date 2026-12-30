@@ -90,3 +90,14 @@ test('complete discovery produces aligned three and four direction tables and a 
     assert.match(text,/My pick/)
   }
 })
+test('Director recovers from malformed comparison output once',async()=>{
+  let calls=0
+  const director=createDirector(async()=>{
+    const options=['One','Two','Three'].map(title=>({title,concept:'Mark',type:'Sans',palette:['#123456','#FFFFFF'],fit:'Clear',tradeoff:'Size'}))
+    const data={kind:'comparison',options:++calls===1?[]:options,recommendation:'One'}
+    return Response.json({choices:[{message:{content:JSON.stringify(data)}}]})
+  })
+  const result=await director(req(),env)
+  assert.equal(calls,2)
+  assert.match((await result.json()).text,/#123456 \/ #FFFFFF/)
+})
