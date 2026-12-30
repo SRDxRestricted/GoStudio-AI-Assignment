@@ -49,6 +49,7 @@ export default function Home({open,brand,theme,Icon,account}){
         <h1>Create images.<br/>Edit with words.</h1>
         <p>Describe a scene or upload a photo. Ask Frame to change the light, the colors or the setting, one message at a time.</p>
         <div className="start"><button className="primary" onClick={()=>open()}>Open studio <Icon name="next"/></button>
+          <a className="meetDirector" href="#director"><span aria-hidden="true">✳</span>Meet Director</a>
           <a href="#examples">View examples</a></div>
       </div>
       <figure className="feature">

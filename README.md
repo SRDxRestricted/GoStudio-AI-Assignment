@@ -70,3 +70,9 @@ Local storage is visible to anyone with access to the same browser profile, incl
 Run `npm test` for offline tests and `npm run build` for a production check. The build uses Webpack to avoid Windows junction permission errors with Sharp.
 A two-turn live test returned distinct image URLs. Run `node --env-file=.env scripts/poster-links.js --models` to inspect that conversation. Live clarification handling remains unverified.
 If a request times out, check fal activity before sending another request.
+
+## Director
+
+Open #director for an optional text-only design consultation. Set GROQ_KEY_DIRECTOR on the server and in Vercel Production before deploying. It is independent of GROQ_KEY and FAL_KEY. Director uses Groq for strategy and written briefs and never generates images.
+
+The browser stores up to 12 conversations per display name. Anyone using the same browser profile can reopen them. The server sends up to 31 recent messages (24,000 characters) to Groq for each reply.

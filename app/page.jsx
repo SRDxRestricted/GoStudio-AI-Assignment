@@ -1,6 +1,7 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
 
+import Director from './Director'
 import Home,{photos,source} from './Home'
 
 import Progress,{duration} from './Progress'
@@ -118,6 +119,7 @@ export default function Studio(){
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [photo,setPhoto]=useState(photos[0])
+  const [directing,setDirecting]=useState(false)
   const [inside,setInside]=useState(false)
   const [access,setAccess]=useState(null)
   useEffect(()=>{
@@ -139,7 +141,9 @@ export default function Studio(){
   useEffect(()=>{
     const sync=()=>{
       const studio=location.hash==='#studio'
-      if(studio&&!auth){
+      const directing=location.hash==='#director'
+      setDirecting(directing)
+      if((studio||directing)&&!auth){
         let name
         try{name=sessionStorage.getItem('frame:displayName')}catch{}
         startSession(name)
@@ -362,6 +366,7 @@ export default function Studio(){
   }
 
   const skin=dark?'dark':'light'
+  if(directing&&auth)return <Director skin={skin} brand={brand} theme={theme} Icon={Icon} user={auth.user}/>
   if(!inside)return <div data-theme={skin}><Home brand={brand} theme={theme} open={enter} Icon={Icon} account={auth}/></div>
   if(!auth)return <main data-theme={skin} className="gate">
     <section className="login">
@@ -384,6 +389,7 @@ export default function Studio(){
     {menu&&<button aria-label="Dismiss sidebar" className="shade" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'visible':''}>
       <div className="row">{brand}<button className="mobile" aria-label="Close sidebar" onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
+      <a className="otherSpace" href="#director"><span aria-hidden="true">✳</span>Director</a>
       <button className="new" disabled={busy} onClick={reset}><Icon name="plus"/>New chat</button>
       <h3>Recent chats</h3>
       <nav aria-label="Recent chats">{history.length===0&&<p>Chats you start on this device will appear here.</p>}
