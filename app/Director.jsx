@@ -13,7 +13,7 @@ function Reply({text}){
   const {content,colors}=formatReply(text)
   return <div className="direction">
     <h3><span aria-hidden="true">✳</span> Director</h3>
-    <p>{content}</p>
+    {content}
     {!!colors.length&&<div className="palette">{colors.map(color=>
       <span key={color}><i style={{backgroundColor:color}}/>{color}</span>)}</div>}
   </div>
