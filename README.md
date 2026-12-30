@@ -7,11 +7,28 @@
 - **Creative controls** include prompt suggestions, clarifying questions, model and aspect ratio preferences, and progress feedback.
 - **Review and reuse** includes before-and-after comparison, downloads, regeneration, branching from an earlier image and browser-local chat history.
 
-## Version 2 — Priorities in order
+## Version 2 — Learn who uses Frame and what they need next
 
-1. **Recover interrupted jobs.** Let people reopen a pending result after a refresh without paying for a duplicate request.
-2. **Save projects privately across devices.** Keep chosen images available when temporary links expire or a user switches devices.
-3. **Reuse brand settings.** Carry a chosen palette, typography and audience into the next asset so a campaign stays consistent.
+1. **Understand where people get stuck.** Ask optional onboarding questions, interview users and measure where they retry, abandon a task or switch tools.
+2. **Protect work in progress.** Save projects across devices and recover interrupted generations so users can resume without paying twice.
+3. **Give designers finer control.** Test colour picking, masking and manual edits so a small correction can leave the rest of the image intact.
+4. **Make repeat work easier.** Organise assets by project and reuse brand colours, typography and references across campaigns.
+5. **Test specialised workflows.** Explore photo-to-video property tours for real estate agents and script-to-voiceover tools for content creators.
+6. **Support team review.** Add shared feedback and approvals if teams regularly leave Frame to collect sign-off.
+
+### How we would choose what to build
+
+The goal is a conversational workspace that adapts to the task. A user could skip onboarding, start with the same prompt box and discover specialised tools when relevant.
+
+The priorities above are provisional. We would rank opportunities by how many users report a problem, how often it occurs, the effort to solve it and the inference cost per usable result. We would track events without logging raw prompts or private images by default.
+
+| User group | Question to validate | How to evaluate a prototype |
+| --- | --- | --- |
+| Designers | Do small colour changes force them to regenerate or leave Frame? | Compare time and regenerations per accepted design with and without a manual colour picker. |
+| Real estate agents | Do agents need to turn listing photos into short promotional videos? | Measure time to a usable export and check that the video preserves the property's layout and features. |
+| Content creators | Do creators switch tools to write and narrate short scripts? | Measure how often creators finish and export a narrated asset, and what each completed export costs. |
+
+A download is only a signal. We would ask users whether they actually used the result and what they still had to fix elsewhere.
 
 ## Try Frame
 
