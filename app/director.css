@@ -8,8 +8,13 @@
 .direction h3{display:flex;align-items:center;gap:8px;margin-bottom:12px;color:var(--ink)}
 .direction p{font-size:16px;line-height:1.65}
 .directorTable{max-width:100%;overflow-x:auto;margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-.directorTable table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;line-height:1.5}
-.directorTable :is(th,td){padding:12px 14px;vertical-align:top;min-width:128px;overflow-wrap:break-word}
+.direction:has(.directorTable){max-width:100%}
+.directorTable table{table-layout:fixed;min-width:640px;width:100%;border-collapse:collapse;text-align:left;font-size:14px;line-height:1.5}
+.directorTable table:has(th:nth-child(5)){min-width:812px}
+.directorTable :is(th,td){padding:13px 12px;vertical-align:top;white-space:normal;overflow-wrap:anywhere;text-wrap:pretty}
+.directorTable thead th:first-child{width:116px}
+.directorTable tr>:not(:first-child){border-left:1px solid var(--line)}
+.directorTable .colorCode{margin:2px 0}
 .directorTable th{font-weight:600}
 .directorTable thead{background:var(--soft)}
 .directorTable tbody tr{border-top:1px solid var(--line)}

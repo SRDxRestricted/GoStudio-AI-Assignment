@@ -22,8 +22,8 @@ test('keeps exact slogans, cleans labels, and treats HTML as text',()=>{
   assert.equal(html.match(/class="colorCode"/g).length,2)
 })
 
-test('renders comparisons with two or three options between paragraphs',()=>{
-  for(const options of [['Forest','Clay'],['Forest','Clay','Ink']]){
+test('renders comparisons with two to four options between paragraphs',()=>{
+  for(const options of [['Forest','Clay'],['Forest','Clay','Ink'],['Forest','Clay','Ink','Ochre']]){
     const text=['Two considerations.', '| Direction | '+options.join(' | ')+' |',
       '| :--- | '+options.map(()=>'---').join(' | ')+' |',
       '| **Palette** | '+options.map(()=>'#4CAF50').join(' | ')+' |',

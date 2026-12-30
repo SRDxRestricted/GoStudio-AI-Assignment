@@ -10,7 +10,7 @@ test('Director sends only its key, system instructions and recent text to Groq',
   let captured
   const director=createDirector(async(url,options)=>{
     captured={url,options}
-    return Response.json({choices:[{message:{content:'Try warm ochre #C78022.'}}]})
+    return Response.json({choices:[{message:{content:JSON.stringify({kind:'chat',text:'Try warm ochre #C78022.'})}}]})
   })
   const history=[prompt,{role:'assistant',content:'Which audience?'},{role:'user',content:'Students',image:'private'}]
   const result=await director(req(history),env)
@@ -39,4 +39,31 @@ test('Director protects provider error details',async()=>{
   const result=await director(req(),env)
   assert.equal(result.status,502)
   assert.doesNotMatch(await result.text(),/private key/)
+})
+
+async function simulate(data,lines){
+  const director=createDirector(async()=>Response.json({choices:[{message:{content:JSON.stringify(data)}}]}))
+  const history=lines.map((content,i)=>({role:i%2?'assistant':'user',content}))
+  const result=await director(req(history),env)
+  assert.equal(result.status,200)
+  return (await result.json()).text
+}
+const logo='I want a logo for my new clothing brand'
+const facts={kind:'brand',name:'Thread',audience:'students',difference:'repairable seams'}
+test('brand intake asks plain questions and accepts partial answers across turns',async()=>{
+  const questions=await simulate(facts,[logo])
+  assert.equal(questions.split('\n').length,3)
+  assert.doesNotMatch(questions,/\|/)
+  const next=await simulate(facts,[logo,questions,'Thread for students'])
+  assert.equal(next,'1. What sets your brand apart from similar brands?')
+})
+test('complete discovery produces aligned three and four direction tables and a recommendation',async()=>{
+  for(const count of [3,4]){
+    const options=Array.from({length:count},(_,i)=>({title:'Mark '+i,concept:'**Woven** |\nloop',type:'Serif',palette:'#FF0000',fit:'Easy to spot',tradeoff:'Costly stitching'}))
+    const text=await simulate({...facts,options,recommendation:'Mark 1 for legibility.'},[logo,'Name and audience?', 'Thread for students','Differentiator?', 'Repairable seams'])
+    const lines=text.split('\n')
+    for(const line of lines.slice(0,7))assert.equal(line.split('|').length,count+3)
+    assert.match(text,/Woven \/ loop/)
+    assert.match(text,/My pick/)
+  }
 })
