@@ -1,7 +1,21 @@
-.otherSpace{display:flex;align-items:center;gap:10px;margin:24px 0 0;padding:10px;color:var(--ink);text-decoration:none;border-radius:6px}
-.otherSpace:hover,.starters button:hover{background:var(--soft)}
-.otherSpace span,.direction h3 span{color:var(--accent);font-size:22px;line-height:1}
-.otherSpace+.new{margin-top:10px}
+.workspaceSwitch{display:flex;flex:0 0 auto;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:24px;background:var(--side)}
+.workspaceSwitch a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 15px;border-radius:20px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;text-decoration:none;transition:background-color .16s,color .16s}
+.workspaceSwitch svg{width:17px;height:17px}
+.workspaceSwitch span{font-size:18px;line-height:1}
+.workspaceSwitch a:hover{background:var(--soft);color:var(--ink)}
+.workspaceSwitch a:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.workspaceSwitch a[aria-current]{background:var(--accent);color:var(--action)}
+@media(max-width:440px){
+  .workspaceSwitch a{padding:0 10px;font-size:13px}
+  .workspaceSwitch :is(svg,span){display:none}
+}
+@media(max-width:360px){
+  .workspace header{padding:0 5px;gap:1px}
+  .workspace header .mobile{padding:6px}
+  .workspaceSwitch a{padding:0 7px;font-size:12px}
+}
+.starters button:hover{background:var(--soft)}
+.direction h3 span{color:var(--accent);font-size:22px;line-height:1}
 .director .thread>article{padding-top:24px}
 .director .thread>.directorIntro{padding-top:clamp(24px,15vh,160px)}
 .direction{margin:8px 0 26px;max-width:680px}

@@ -2,6 +2,20 @@ import {useEffect,useRef,useState} from 'react'
 import './director.css'
 import {formatReply} from './DirectorText'
 
+export function WorkspaceSwitch({director=false}){
+  return <nav className="workspaceSwitch" aria-label="Switch workspace">
+    <a href="#studio" aria-current={!director?'page':undefined}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.6"/>
+        <path d="m4 18 5-5 3 3 4-5 5 5"/>
+      </svg>Image Studio
+    </a>
+    <a href="#director" aria-current={director?'page':undefined}>
+      <span aria-hidden="true">✳</span>Director
+    </a>
+  </nav>
+}
+
 const welcome="Hey, I’m Frame’s Director. I’ll help turn your rough idea into a clear design strategy. What are you working on?"
 const starters=[
   ['Shape a brand','I’m building a brand for '],
@@ -75,7 +89,6 @@ export default function Director({skin,brand,theme,Icon,user,onGenerate,unavaila
     {menu&&<button className="shade" aria-label="Dismiss sidebar" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'visible':''}>
       <div className="row">{brand}<button className="mobile" aria-label="Close sidebar" onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
-      <a className="otherSpace" href="#studio"><Icon name="arrow"/>Image Studio</a>
       <button className="new" disabled={!!waiting} onClick={()=>open(null)}><Icon name="plus"/>New chat</button>
       <h3>Director chats</h3>
       <nav aria-label="Director chats">
@@ -88,7 +101,7 @@ export default function Director({skin,brand,theme,Icon,user,onGenerate,unavaila
     <section className="workspace">
       <header>
         <button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
-        <strong>Director</strong>{theme}
+        <WorkspaceSwitch director/>{theme}
         <button className="mobile" aria-label="New chat" disabled={!!waiting} onClick={()=>open(null)}><Icon name="plus"/></button>
       </header>
       <div className="session">

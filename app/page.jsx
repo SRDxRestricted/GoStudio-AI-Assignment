@@ -1,7 +1,7 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
 
-import Director from './Director'
+import Director,{WorkspaceSwitch} from './Director'
 import {restoreTurn} from './DirectorText'
 import Home,{photos,source} from './Home'
 
@@ -438,7 +438,6 @@ export default function Studio(){
     {menu&&<button aria-label="Dismiss sidebar" className="shade" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'visible':''}>
       <div className="row">{brand}<button className="mobile" aria-label="Close sidebar" onClick={()=>setMenu(false)}><Icon name="close"/></button></div>
-      <a className="otherSpace" href="#director"><span aria-hidden="true">✳</span>Director</a>
       <button className="new" disabled={busy} onClick={reset}><Icon name="plus"/>New chat</button>
       <h3>Recent chats</h3>
       <nav aria-label="Recent chats">{history.length===0&&<p>Chats you start on this device will appear here.</p>}
@@ -451,7 +450,7 @@ export default function Studio(){
     </aside>
     <section className="workspace">
       <header><button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
-        <strong>Image studio</strong>
+        <WorkspaceSwitch/>
         {theme}
 
         <button className="mobile" disabled={busy} aria-label="New chat" onClick={reset}><Icon name="plus"/></button>
