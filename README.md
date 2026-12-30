@@ -31,7 +31,7 @@ Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-2
 
 With Enhance prompt on, a 550 ms typing pause requests a full rewrite below the draft. The reference field, attachments, chat history are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
 
-Frame automatically checks new briefs for unresolved choices before generation, even with enhancement off. Groq may ask up to two questions. Choose an answer, type your own or skip, then review the prompt. Precise requests can proceed straight to the fal confirmation.
+Every new prompt, edit and regeneration gets a follow-up question, even with prompt enhancement off. Choose an option, type an answer or skip before confirming generation. Declining image sharing keeps the question text-only. If Groq is unavailable, Frame offers a locally suggested question.
 
 Image-aware questions require separate consent to share a reduced JPEG of the selected file or an image URL (including the last generated image) with Groq. Set GROQ_VISION_MODEL to override the default qwen/qwen3.8-27b. Groq suggestions and questions share a limit of 24 requests per minute per server process. Only a confirmed fal submission uses the image allowance.
 

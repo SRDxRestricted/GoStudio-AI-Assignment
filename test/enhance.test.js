@@ -27,10 +27,25 @@ test('visual questions need consent and pass only the selected image and brief',
   assert.equal(calls,1)
 })
 
-test('a clear brief can skip questions and malformed choices fail safely',async()=>{
-  const ask=async questions=>createEnhancer(async()=>response(JSON.stringify({questions})))(request({clarify:true}),env)
-  assert.deepEqual(await (await ask([])).json(),{questions:[]})
-  assert.equal((await ask([{text:'Which lake?',options:['one']}])).status,503)
+test('precise briefs, edits and provider failures always have a question',async()=>{
+  for(const editing of [true,false]){
+    for(const questions of [[],[{text:'Which lake?',options:['one']}],null]){
+      const suggest=createEnhancer(async()=>response(JSON.stringify({questions})))
+      const result=await (await suggest(request({clarify:true,editing}),env)).json()
+      assert.equal(result.fallback,true)
+      assert.equal(result.questions.length,1)
+      assert.match(result.questions[0].text,/misty lake/)
+      assert.ok(result.questions[0].options.length>=2)
+    }
+  }
+})
+test('valid questions are requested even for a complete prompt',async()=>{
+  const questions=[{text:'Which lake detail matters most?',options:['Water','Trees']}]
+  const suggest=createEnhancer(async(url,options)=>{
+    assert.match(JSON.parse(options.body).messages[0].content,/Always ask one/)
+    return response(JSON.stringify({questions}))
+  })
+  assert.deepEqual(await (await suggest(request({clarify:true}),env)).json(),{questions})
 })
 
 test('automatic enhancement returns the complete replacement, including a shared prefix',async()=>{

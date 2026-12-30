@@ -15,12 +15,12 @@ export async function inspectBrief(prompt,editing,source){
   const res=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({clarify:true,prompt,editing,image,consent:Boolean(image)})})
   if(!res.ok)throw Error()
-  const {questions}=await res.json()
-  if(!Array.isArray(questions))throw Error()
-  return questions
+  const {questions,fallback}=await res.json()
+  if(!Array.isArray(questions)||!questions.length)throw Error()
+  return {questions,fallback}
 }
 
-export default function Guide({questions,finish,cancel}){
+export default function Guide({questions,finish,cancel,fallback}){
   const [index,setIndex]=useState(0)
   const [answers,setAnswers]=useState({})
   const q=questions[index]
@@ -34,7 +34,7 @@ export default function Guide({questions,finish,cancel}){
       if(last)finish(choices)
       else setIndex(index+1)
     }}>
-      <small>Frame · {index+1} of {questions.length}</small>
+      <small>{fallback?'Frame · Suggested question':'Frame · Follow-up'}</small>
       <h3 aria-live="polite">{q.text}</h3>
       {q.options.map(option=><button type="button" key={option} className="choice"
         aria-pressed={answer===option} onClick={()=>choose(answer===option?'':option)}>{option}</button>)}

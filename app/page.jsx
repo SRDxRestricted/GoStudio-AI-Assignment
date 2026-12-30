@@ -6,6 +6,7 @@ import Home,{photos,source} from './Home'
 import Progress,{duration} from './Progress'
 import PromptEditor from './PromptEditor'
 import Guide,{inspectBrief} from './Guide'
+import {fallbackQuestion} from '../lib/followup'
 import {createModels,editModels,ratios} from '../lib/controls'
 import Comparison from './Comparison'
 import './interaction.css'
@@ -110,7 +111,6 @@ export default function Studio(){
   const [turns,setTurns]=useState([])
   const [prompt,setPrompt]=useState('')
   const [guide,setGuide]=useState(null)
-  const [reviewed,setReviewed]=useState(null)
   const [reference,setReference]=useState('')
   const [choices,setChoices]=useState({})
   const [ratio,setRatio]=useState('')
@@ -206,7 +206,6 @@ export default function Studio(){
   const model=choices[task]||models[0][0]
   useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[turns,busy,error,guide])
   const visual=file||reference||turns.findLast(t=>t.live&&t.images.length)?.images[0]
-  const ready=reviewed?.prompt===prompt && reviewed.visual===visual && reviewed.turn===last
   function editBrief(){
     setPrompt(guide.brief)
     setGuide(null)
@@ -234,7 +233,7 @@ export default function Studio(){
   }
   function reset(){
     setBranch('');setRatio('');setChoices({})
-    setGuide(null);setReviewed(null)
+    setGuide(null)
     setFile(null); setMenu(false); setAttach(false); setTurns([]); setError(''); setReference(''); setPrompt('')
   }
   function fork(turn,url,previous,again){
@@ -253,7 +252,6 @@ export default function Studio(){
       setRatio(turn.ratio||'')
       const kind=input?'edit':'create'
       if((input?editModels:createModels).some(([id])=>id===turn.model))setChoices({[kind]:turn.model})
-      setReviewed({prompt:turn.prompt,visual:input,turn:undefined})
     }
     requestAnimationFrame(()=>editor.current?.focus())
   }
@@ -276,24 +274,20 @@ export default function Studio(){
     const brief=pending?'Answers sent':prompt
     const form=new FormData(e.currentTarget)
     setPrompt('')
-    if(!pending && !ready){
-      const inspect=!visual||confirm(file?
-        'Share a reduced copy of this photo with Groq for image-specific questions? Cancel skips the questions.':
-        'Share this image link and prompt with Groq for image-specific questions? Cancel skips the questions.')
-      if(inspect){
-        lock.current=true;setBusy(true);setError('')
-        setWorking({start:performance.now(),text:prompt,thinking:true,label:visual?'Looking at the image':'Reading your prompt'})
-        try{
-          const questions=await inspectBrief(prompt,Boolean(visual||last?.conversation),visual)
-          if(questions.length){setGuide({questions,brief});return}
-          setReviewed({prompt,visual,turn:last})
-        }catch{
-          setPrompt(brief)
-          setError('Questions unavailable. Your prompt is unchanged. Send again to continue without questions.')
-          setReviewed({prompt,visual,turn:last})
-          return
-        }finally{lock.current=false;setBusy(false)}
-      }
+    if(!pending){
+      const share=visual&&confirm(file?
+        'Share a reduced copy with Groq for a photo-specific question? Cancel uses only your text.':
+        'Share this image link with Groq for an image-specific question? Cancel uses only your text.')
+      const editing=Boolean(visual||last?.conversation)
+      lock.current=true;setBusy(true);setError('')
+      setWorking({start:performance.now(),text:brief,thinking:true,label:share?'Looking at the image':'Reading your prompt'})
+      try{
+        const result=await inspectBrief(brief,editing,share?visual:undefined)
+        setGuide({brief,...result})
+      }catch{
+        setGuide({brief,questions:fallbackQuestion(brief,editing),fallback:true})
+      }finally{lock.current=false;setBusy(false)}
+      return
     }
     const answers=pending?.approval ? e.nativeEvent.submitter?.value ?? "reject" :
       pending?.questions.map(q=>({question_id:q.id,selected_option_ids:form.getAll(q.id),
@@ -301,7 +295,7 @@ export default function Studio(){
     if(Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
-    return generate(brief,answers,ready?reviewed.clarifications:[])
+    return generate(brief,answers)
   }
 
   async function generate(brief,answers,clarifications=[]){
@@ -311,7 +305,6 @@ export default function Studio(){
       return
     }
     setGuide(null)
-    if(!pending)setReviewed({prompt:brief,visual,turn:last,clarifications})
     const start=performance.now()
     const label=pending?'Continuing request':
       (last?.conversation||reference||file)?'Editing image':'Generating image'
@@ -441,7 +434,7 @@ export default function Studio(){
             </article>
           })}
           {busy&&working&&<><div className="sending"><Message text={working.text}/></div><Progress {...working}/></>}
-          {guide&&<article><Message text={guide.brief}/><Guide questions={guide.questions}
+          {guide&&<article><Message text={guide.brief}/><Guide questions={guide.questions} fallback={guide.fallback}
             finish={choices=>generate(guide.brief,undefined,choices)} cancel={editBrief}/></article>}
           <div ref={bottom}/>
         </section>}
