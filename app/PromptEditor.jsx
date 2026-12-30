@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 
-export default function PromptEditor({value,change,editing,busy,editor,pick,onToggle}){
+export default function PromptEditor({value,change,editing,busy,editor,pick,children}){
   const [enabled,setEnabled]=useState(true)
   const [draft,setDraft]=useState(null)
   const [result,setResult]=useState(null)
@@ -16,17 +16,16 @@ export default function PromptEditor({value,change,editing,busy,editor,pick,onTo
   }
 
   useEffect(()=>{
-    try{if(localStorage.getItem('frame-suggestions')==='off'){setEnabled(false);onToggle(false)}}catch{}
+    try{if(localStorage.getItem('frame-suggestions')==='off')setEnabled(false)}catch{}
     return ()=>request.current?.abort()
   },[])
   useEffect(()=>{
     if(busy || composing || !draft || draft.input!==value || !value.trim() ||
-      (!draft.manual && (!enabled || value.trim().length<3)))return
+      !enabled || value.trim().length<3)return
     const controller=new AbortController()
     request.current=controller
-    const {manual}=draft
     const timer=setTimeout(async()=>{
-      const state={input:value,editing,manual}
+      const state={input:value,editing}
       setResult({...state,waiting:true})
       try{
         const response=await fetch('/api/enhance',{
@@ -41,7 +40,7 @@ export default function PromptEditor({value,change,editing,busy,editor,pick,onTo
       }catch{
         if(!controller.signal.aborted)setResult({...state,error:'Suggestions unavailable.'})
       }
-    },manual?0:550)
+    },550)
     return ()=>{clearTimeout(timer);controller.abort()}
   },[draft,value,enabled,busy,editing,composing])
 
@@ -68,14 +67,14 @@ export default function PromptEditor({value,change,editing,busy,editor,pick,onTo
   function toggle(){
     dismiss()
     setEnabled(!enabled)
-    onToggle(!enabled)
+    if(!enabled && value.trim())setDraft({input:value})
     try{localStorage.setItem('frame-suggestions',enabled?'off':'on')}catch{}
   }
   return <>
     <div className="draft">
       <div className="mirror" aria-hidden="true">{value}{'\u200b'}</div>
       <textarea ref={editor} required maxLength={1600} disabled={busy} aria-label="Image brief" value={value}
-        aria-describedby={suggestion?'promptSuggestion assistInfo':'assistInfo'}
+        aria-describedby={suggestion?'promptSuggestion':undefined}
         onPaste={e=>{if(e.clipboardData.files.length){e.preventDefault();pick(e.clipboardData.files[0])}}}
         placeholder={editing?'What would you like to change?':'Describe the image you have in mind…'}
         onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)}
@@ -83,22 +82,21 @@ export default function PromptEditor({value,change,editing,busy,editor,pick,onTo
           const input=e.target.value
           dismiss()
           change(input)
-          if(enabled)setDraft({input,manual:false})
+          if(enabled)setDraft({input})
         }}
         onKeyDown={onKey}/>
     </div>
     {suggestion && <p id="promptSuggestion" className="rewrite" role="status">{suggestion}</p>}
-    <div className="assist" id="assistInfo">
+    {(suggestion||active?.waiting||active?.error)&&<div className="assist">
       {suggestion?<><button type="button" onClick={accept} aria-label="Accept suggestion"><kbd>Tab</kbd> Accept</button>
         <button type="button" onClick={dismiss}>Dismiss</button></>:
         <span role="status">{active?.waiting?'Writing…':active?.error}</span>}
-      <button type="button" className="enhance" onClick={()=>{
-        dismiss()
-        setDraft({input:value,manual:true})
-        editor.current?.focus()
-      }} disabled={busy||!value.trim()||active?.waiting&&active.manual}>Enhance</button>
-      <button type="button" aria-pressed={enabled} title="Send draft text to Groq after a typing pause" onClick={toggle}>
-        Groq {enabled?'on':'off'}
+    </div>}
+    <div className="controls">
+      {children}
+      <button type="button" className="enhance" role="switch" aria-label="Enhance prompt"
+        aria-checked={enabled} onClick={toggle} title="Suggest a rewrite as you type">
+        Enhance prompt <span aria-hidden="true">{enabled?'On':'Off'}</span>
       </button>
     </div>
   </>

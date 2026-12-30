@@ -29,9 +29,9 @@ After a live edit, choose Compare. Drag the divider or focus it and use the arro
 
 Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it.
 
-With Groq on, a 550 ms typing pause requests a full rewrite below the draft. The reference field, attachments, chat history are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a rewrite on demand. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
+With Enhance prompt on, a 550 ms typing pause requests a full rewrite below the draft. The reference field, attachments, chat history are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
 
-In Live mode, enable follow-up questions to check for unresolved choices before generation. Groq may ask up to two questions. Choose an answer, type your own or skip, then review the prompt. Precise requests can proceed straight to the fal confirmation.
+Frame automatically checks new briefs for unresolved choices before generation, even with enhancement off. Groq may ask up to two questions. Choose an answer, type your own or skip, then review the prompt. Precise requests can proceed straight to the fal confirmation.
 
 Image-aware questions require separate consent to share a reduced JPEG of the selected file or an image URL (including the last generated image) with Groq. Set GROQ_VISION_MODEL to override the default qwen/qwen3.8-27b. Groq suggestions and questions share a limit of 24 requests per minute per server process. Only a confirmed fal submission uses the image allowance.
 
@@ -44,7 +44,7 @@ ENABLE_LIVE=true
 Restart the server. Open studio and request one image.
 Try “One minimalist coastal poster with a red sun.” Follow with “Change the sun to gold.”
 Never commit a key or put credentials in a client variable.
-Recovery requires the signed ticket saved in this tab. Public visitors cannot search provider history by prompt.
+The studio checks generation progress automatically with a signed ticket. Public visitors cannot search provider history by prompt.
 
 ## Photo editing
 

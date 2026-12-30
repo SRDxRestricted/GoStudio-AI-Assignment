@@ -90,7 +90,6 @@ export default function Studio(){
   const [turns,setTurns]=useState([])
   const [prompt,setPrompt]=useState('')
   const [guide,setGuide]=useState(null)
-  const [ask,setAsk]=useState(true)
   const [reviewed,setReviewed]=useState(null)
   const [reference,setReference]=useState('')
   const [choices,setChoices]=useState({})
@@ -112,9 +111,7 @@ export default function Studio(){
   const blocked=(!access?.enabled || access.remaining===0)
   const availability=!access?'Checking live access…':!access.enabled?
     'Image generation is currently unavailable.':
-    access.remaining===0?'Live limit reached. Check fal usage before increasing the allowance.':
-    access.remaining===null?'Live mode':
-    'Live mode · '+access.remaining+' request'+(access.remaining===1?'':'s')+' left'
+    'Live request limit reached.'
   const [dark,setDark]=useState(true)
   const [file,setFile]=useState(null)
   const [preview,setPreview]=useState('')
@@ -210,7 +207,7 @@ export default function Studio(){
     const res=await fetch('/api/chat',options)
     if(res.status===413)throw Error('Photo too large. Choose an image up to 4 MB.')
     const json=await res.json().catch(()=>null)
-    if(!json)throw Error('Server response interrupted. Check Recover result before resending.')
+    if(!json)throw Error('Server response interrupted. The request may still finish.')
 
     if(!res.ok) throw Error(json.error)
     return json
@@ -255,20 +252,10 @@ export default function Studio(){
 
   async function send(e){
     e.preventDefault()
-    const recover=e.nativeEvent.submitter?.value==='recover'
-    if(lock.current || (!recover && (blocked || (!pending && !prompt.trim())))) return
-    const key='frame:public:lookup:'+auth.user
-    let saved
-    try {saved=JSON.parse(sessionStorage.getItem(key))} catch {}
-    const brief=pending?'Answers sent':recover&&!prompt.trim()?saved?.prompt:prompt
-    const ticket=saved?.prompt===brief && saved?.chat===last?.id ? saved?.ticket : undefined
-    if(recover&&!ticket){
-      setError('No pending result for this chat in this tab.')
-      editor.current?.focus()
-      return
-    }
+    if(lock.current || blocked || (!pending && !prompt.trim())) return
+    const brief=pending?'Answers sent':prompt
     const form=new FormData(e.currentTarget)
-    if(!recover && !pending && ask && !ready){
+    if(!pending && !ready){
       const inspect=!visual||confirm(file?
         'Share a reduced copy of this photo with Groq for image-specific questions? Cancel skips the questions.':
         'Share this image link and prompt with Groq for image-specific questions? Cancel skips the questions.')
@@ -289,36 +276,29 @@ export default function Studio(){
     const answers=pending?.approval ? e.nativeEvent.submitter?.value ?? "reject" :
       pending?.questions.map(q=>({question_id:q.id,selected_option_ids:form.getAll(q.id),
         ...(form.get('text-'+q.id)?.trim()?{text:form.get('text-'+q.id).trim()}:{})}))
-    if(!recover && Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
+    if(Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
-    if(!recover && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
+    if(!confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
     const start=performance.now()
-    const label=recover?'Checking fal history':pending?'Continuing request':
+    const label=pending?'Continuing request':
       (last?.conversation||reference||file)?'Editing image':'Generating image'
     setWorking({start,label,text:brief})
     lock.current=true;setBusy(true);setError('')
     try{
-      const remember=ticket=>{
-        try{sessionStorage.setItem(key,JSON.stringify({prompt:brief,chat:last?.id,ticket}))}catch{}
-      }
-      if(!recover)remember()
-      let response=recover
-        ? await post({recover:true,prompt:brief,ticket,conversation:last?.conversation})
-        : await post({prompt,reference,live:true,track:true,conversation:last?.conversation,pending,answers,
+      let response=await post({prompt,reference,live:true,track:true,conversation:last?.conversation,pending,answers,
             ...(!pending?{model,ratio:ratio||undefined}:{})},file)
       let failures=0
       while(response.ticket){
         setWorking({start,label,text:brief,percent:response.percent,queued:response.queued})
-        remember(response.ticket)
-        if(performance.now()-start>120000)throw Error('Still waiting for fal. Use Recover result to check again.')
+        if(performance.now()-start>120000)throw Error('Generation timed out. The request may still finish.')
         await new Promise(resolve=>setTimeout(resolve,2000))
         try{
           response=await post({recover:true,ticket:response.ticket})
           failures=0
         }catch(err){
           if(++failures>=3)
-            throw Error('Observation interrupted. Use Recover result to check again without generating twice.')
+            throw Error('Lost connection while waiting for the image. The request may still finish.')
         }
       }
       const images=response.images
@@ -335,10 +315,10 @@ export default function Studio(){
       }
       const elapsed=performance.now()-start
       const id=last?.id || crypto.randomUUID()
-      const next=[...turns,{...response,id,live:true,images,elapsed,prompt:pending&&!recover&&pending.approval?answers:brief}]
+      const next=[...turns,{...response,id,live:true,images,elapsed,prompt:pending?.approval?answers:brief}]
       const original=file||reference||(pending&&originals.current.get(last))
       if(reference&&history.some(chat=>chat.some(t=>t.live&&t.images.includes(reference))))next.at(-1).sourceImage=reference
-      if(!recover)Object.assign(next.at(-1),{model:pending?last.model:model,ratio:pending?last.ratio:ratio,needsOriginal:!!original})
+      Object.assign(next.at(-1),{model:pending?last.model:model,ratio:pending?last.ratio:ratio,needsOriginal:!!original})
       setBranch('')
       if(original)originals.current.set(next.at(-1),original)
       setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
@@ -346,8 +326,7 @@ export default function Studio(){
       setHistory(updated)
       try {localStorage.setItem('frame:public:'+auth.user,JSON.stringify(updated))}
       catch {setError('Storage full. This chat is available until you close the page.')}
-      try{sessionStorage.removeItem(key)}catch{}
-    } catch(err){setError(err instanceof TypeError?'Connection interrupted. Use Recover result before resending.':err.message)}
+    } catch(err){setError(err instanceof TypeError?'Connection interrupted. The request may still finish.':err.message)}
     finally{lock.current=false;setBusy(false)}
   }
 
@@ -452,11 +431,7 @@ export default function Studio(){
             {preview&&<img src={preview} alt="Selected photo"/>}<div><strong>{file.name}</strong><small>On this device until you confirm</small></div>
             <button type="button" aria-label="Remove photo" disabled={busy} onClick={()=>setFile(null)}><Icon name="close"/></button></div>}
           <PromptEditor key={last?.id||'new'} value={prompt} change={setPrompt} busy={busy||!!guide} pick={pick} editor={editor}
-            onToggle={setAsk}
-            editing={Boolean(last?.conversation||file||attach)}/>
-          {attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
-            disabled={busy} onChange={e=>setReference(e.target.value)}/>}
-          <div className="controls">
+            editing={Boolean(last?.conversation||file||attach)}>
             <select disabled={busy} aria-label="Preferred model" value={model}
               onChange={e=>setChoices({...choices,[task]:e.target.value})}>
               {models.map(([id,label])=><option key={id} value={id}>{label}</option>)}
@@ -465,10 +440,9 @@ export default function Studio(){
               <option value="">Auto ratio</option>
               {ratios.map(r=><option key={r}>{r}</option>)}
             </select>
-          </div>
-          <label className="guidance"><input type="checkbox" checked={ask} disabled={busy}
-            onChange={e=>{setAsk(e.target.checked);setReviewed(null)}}/>
-            {ask&&ready?'Prompt reviewed':'Ask follow-up questions with Groq if needed'}</label>
+          </PromptEditor>
+          {attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
+            disabled={busy} onChange={e=>setReference(e.target.value)}/>}
           <div className="row">
             <button type="button" className="reference" disabled={busy} onClick={()=>picker.current?.click()} title="JPEG, PNG or WebP up to 4 MB">
               <Icon name="image"/>{file?'Replace photo':'Add photo'}</button>
@@ -476,10 +450,8 @@ export default function Studio(){
               <Icon name={attach?'close':'link'}/>{attach?'Remove':'URL'}</button>}
             <button className="accent" disabled={busy||blocked||!prompt.trim()}>{last||reference||file?'Edit':'Generate'}<Icon name="up"/></button>
           </div></>}
-          {access?.enabled&&<button type="submit" value="recover" className="reference"
-            formNoValidate disabled={busy}>Recover result · No credits used</button>}
           </form>
-          <small className="notice">{availability+(blocked?'':' · You’ll confirm before using credits.')}</small>
+          {blocked&&<small className="notice">{availability}</small>}
         </footer>
         {!last&&!busy&&!guide&&<section className="ideas"><h3>Try a prompt</h3>
           <div>{photos.slice(0,3).map(({id,title,prompt},i)=><button key={title} title={prompt} onClick={()=>choose(i)}>
