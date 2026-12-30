@@ -57,6 +57,22 @@ test('comparison handoff keeps sports brand answers on one line',async()=>{
 })
 const logo='I want a logo for my new clothing brand'
 const facts={kind:'brand',name:'Thread',audience:'students',difference:'repairable seams'}
+test('Play It answers survive spelling corrections, paraphrases and a repeated question',async()=>{
+  const start='I need a logo for a sports equipment brand'
+  const questions=await simulate(facts,[start])
+  const answer='play it is the brand name\ni am designined it for atletes\nwe are cheap in price plus quality'
+  const options=['Run','Jump','Play'].map(title=>({title,concept:'Ball',type:'Sans',palette:'#FF0000',fit:'Bold',tradeoff:'Small sizes'}))
+  const data={kind:'brand',name:'Play It',audience:'athletes',difference:'affordable quality',options,recommendation:'Run for speed.'}
+  const lines=[start,questions,answer]
+  assert.match(await simulate(data,lines),/^\| Direction/)
+  const result=await simulate({...data,evidence:{audience:'atletes',difference:'cheap in price plus quality'}},
+    [start,questions,answer.replaceAll('\n',' ')],true)
+  assert.match(result.context,/Audience: athletes\nDifferentiator: affordable quality/)
+  const repeat='1. Who are you designing for?\n2. What sets your brand apart from similar brands?'
+  assert.match(await simulate(data,[...lines,repeat,'designint it for athletes\nour pricing is much cheaper']),/^\| Direction/)
+  assert.equal(await simulate({...data,options:[],difference:'',evidence:{audience:'atletes'}},
+    [start,questions,'play it for atletes']), '1. What sets your brand apart from similar brands?')
+})
 test('brand intake asks plain questions and accepts partial answers across turns',async()=>{
   const questions=await simulate(facts,[logo])
   assert.equal(questions.split('\n').length,3)
