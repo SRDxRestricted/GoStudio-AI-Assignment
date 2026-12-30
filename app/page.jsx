@@ -16,6 +16,7 @@ import './interaction.css'
 async function readStatus(){
   try{
     const res=await fetch('/api/chat',{cache:'no-store',signal:AbortSignal.timeout(10000)})
+    if(res.status===401)return {expired:true}
     return res.ok?await res.json():null
   }catch{return null}
 }
@@ -108,6 +109,15 @@ function Message({text}){
 
 export default function Studio(){
   const [auth,setAuth]=useState(null)
+  const [checking,setChecking]=useState(true)
+  const [loginError,setLoginError]=useState('')
+  useEffect(()=>{
+    let active=true
+    fetch('/api/session',{cache:'no-store'}).then(r=>r.json()).then(data=>{
+      if(active&&data.user)startSession(data.user)
+    }).catch(()=>{}).finally(()=>{if(active)setChecking(false)})
+    return ()=>{active=false}
+  },[])
 
   const [history,setHistory]=useState([])
   const [turns,setTurns]=useState([])
@@ -124,7 +134,7 @@ export default function Studio(){
   const [inside,setInside]=useState(false)
   const [access,setAccess]=useState(null)
   useEffect(()=>{
-    if(!inside&&!directing)return
+    if(!auth||(!inside&&!directing))return
     let current=true
     let retry
     let request=0
@@ -133,6 +143,7 @@ export default function Studio(){
       const id=++request
       const status=await readStatus()
       if(!current||id!==request)return
+      if(status?.expired){setAuth(null);setLoginError('Session expired. Sign in again.');return}
       setAccess(status||{failed:true})
       if(!status)retry=setTimeout(refresh,10000)
     }
@@ -153,12 +164,7 @@ export default function Studio(){
       const studio=location.hash==='#studio'
       const directing=location.hash==='#director'
       setDirecting(directing)
-      if((studio||directing)&&!auth){
-        let name
-        try{name=sessionStorage.getItem('frame:displayName')}catch{}
-        startSession(name)
-      }
-      setInside(studio||location.hash==='#join')
+      setInside(studio||directing||location.hash==='#join')
       setMenu(false)
     }
     sync()
@@ -174,7 +180,6 @@ export default function Studio(){
   },[file])
   function enter(example,join=false){
     if(join&&!auth){location.hash='join';return}
-    if(!auth)startSession()
     if(example){
       reset();setPrompt(example.prompt);setPhoto(example)
     }
@@ -270,16 +275,32 @@ export default function Studio(){
     requestAnimationFrame(()=>editor.current?.focus())
   }
   function startSession(name){
-    const user=name?.trim()||'Guest'
+    const user=name
     setAuth({user})
-    try{sessionStorage.setItem('frame:displayName',user)}catch{}
     try {setHistory(JSON.parse(localStorage.getItem('frame:public:'+user)||'[]').filter(h=>h[0]?.live).map(chat=>chat.map(restoreTurn)))}
     catch {setHistory([])}
   }
-  function login(e){
+  async function login(e){
     e.preventDefault()
-    startSession(new FormData(e.currentTarget).get('user'))
-    location.hash='studio'
+    if(checking)return
+    const form=new FormData(e.currentTarget)
+    setChecking(true);setLoginError('')
+    try{
+      const res=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({user:form.get('user').trim(),password:form.get('password')})})
+      if(res.status===401){setLoginError('Incorrect username or password.');return}
+      if(!res.ok)throw Error()
+      startSession((await res.json()).user)
+      if(location.hash==='#join')location.hash='studio'
+    }catch{setLoginError('Unable to sign in. Please try again.')}
+    finally{setChecking(false)}
+  }
+  async function logout(){
+    try{
+      const res=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({logout:true})})
+      if(!res.ok)throw Error()
+      reset();setAuth(null);setHistory([]);setAccess(null);location.hash='top'
+    }catch{setError('Could not sign out. Please try again.')}
   }
 
   async function send(e){
@@ -397,11 +418,14 @@ export default function Studio(){
     <section className="login">
       <div className="row">{brand}{theme}</div>
       <form onSubmit={login}>
-        <h1>Join the studio</h1>
-        <p>Use any name or continue as a guest.</p>
-        <label htmlFor="login">Display name (optional)</label>
-        <input id="login" name="user" autoComplete="off" maxLength={60} placeholder="Guest"/>
-        <button className="accent enter">Open studio<Icon name="next"/></button>
+        <h1>Sign in</h1>
+        <p>Use your reviewer credentials to open Studio and Director.</p>
+        <label htmlFor="login">Username</label>
+        <input id="login" name="user" autoComplete="username" required maxLength={60}/>
+        <label htmlFor="password">Password</label>
+        <input id="password" type="password" name="password" autoComplete="current-password" required maxLength={128}/>
+        {loginError&&<p role="alert">{loginError}</p>}
+        <button className="accent enter" disabled={checking}>Sign in<Icon name="next"/></button>
         <small>Chats are saved in this browser. Anyone using it can reopen them.</small>
       </form>
 
@@ -423,7 +447,7 @@ export default function Studio(){
         <Icon name="chat"/><span>{h[0].prompt}</span>{h[0].live&&<i/>}</button>)}</nav>
       <div className="profile"><b>{auth.user[0].toUpperCase()}</b><span>{auth.user}</span>
         <button aria-label="Sign out" title="Sign out" disabled={busy}
-          onClick={()=>{reset();try{sessionStorage.removeItem('frame:displayName')}catch{};setAuth(null);setHistory([]);setPhoto(photos[0]);location.hash="top"}}><Icon name="exit"/></button></div>
+          onClick={logout}><Icon name="exit"/></button></div>
     </aside>
     <section className="workspace">
       <header><button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>

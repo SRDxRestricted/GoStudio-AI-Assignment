@@ -17,7 +17,7 @@
 
 [Live app](https://go-studio-ai-assignment.vercel.app/) · [Image Studio](https://go-studio-ai-assignment.vercel.app/#studio) · [Director](https://go-studio-ai-assignment.vercel.app/#director) · [One-page write-up](./WRITEUP.md)
 
-Choose **Open studio** for guest access. No login ID or password is required. An optional display name groups chats in this browser. Anyone using the same browser profile can reopen saved chats.
+Choose **Sign in** and enter the reviewer username and password supplied separately. Both Studio and Director require the same account. Sessions last eight hours. Sign out from the Studio sidebar. Saved chats remain in this browser after sign-out.
 
 ### A two-turn walkthrough
 
@@ -33,7 +33,7 @@ In Director, try “I need a logo for a sports equipment brand.” Supply the br
 
 ## Run locally
 
-Use Node.js 24 and npm. From the repository root, install dependencies and copy the template only if you need a new environment file.
+Use Node.js 24 and npm. The hosted demo uses a single reviewer account. For a separate deployment replace the username, random salt and scrypt verifier in `lib/reviewer.js` with your own. Never commit a plaintext password. From the repository root, install dependencies and copy the template only if you need a new environment file.
 
 ```powershell
 npm ci
@@ -46,6 +46,7 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 | `ENABLE_LIVE` | Set to `true` for live images. The template defaults to `false`. |
 | `GROQ_KEY` | Enables automatic prompt suggestions and contextual Studio questions. Local fallback questions work without it. |
 | `GROQ_KEY_DIRECTOR` | Enables Director independently of Studio. |
+| `FRAME_SESSION_SECRET` | Optional independent random signing secret. Defaults to the server's fal key with a separate signing context. One of these is required for login. |
 
 Keep keys in the server environment. Never commit them or use a client-visible prefix. Restart after changes.
 
