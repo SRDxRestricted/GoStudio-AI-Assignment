@@ -1,7 +1,7 @@
 # Frame · product decisions
 
 **V1** — A public gallery of prompt examples, local photo and URL references, follow-up edits, side-by-side comparison and browser history.
-A sample mode demonstrates the interaction without spending credits.
+Open studio starts a live draft without a password. Visitors can also choose a display name.
 
 **V2** — Add per-user budgets and reconcile timeouts with provider billing. Then preserve results beyond URL expiry and let users branch from past revisions.
 
@@ -15,4 +15,4 @@ Suggestions demonstrate how to describe light, composition and subject. They pop
 
 ## Scope and learning
 
-Image work takes priority over video because the available account supports images. A shared reviewer login and browser-local history keep setup small, at the cost of cross-device access. Testing concurrent requests showed why the server must reserve a slot before waiting for the provider. A failed network response can still mean a task started, so the app avoids automatic retries. The live smoke test returned distinct image URLs in one conversation. Its generation summary matched both requested endpoints. The test checks the conversation and image results, but visual fidelity still needs human review.
+Image work takes priority over video because the available account supports images. Browser-local history keeps setup small, at the cost of cross-device access. Testing concurrent requests showed why the server must reserve a slot before waiting for the provider. A failed network response can still mean a task started, so the app avoids automatic retries. The live smoke test returned distinct image URLs in one conversation. Its generation summary matched both requested endpoints. The test checks the conversation and image results, but visual fidelity still needs human review.

@@ -6,12 +6,12 @@ const env={NODE_ENV:'production',STUDIO_PASSWORD:'test',ENABLE_LIVE:'true',
   FAL_KEY:'fake'}
 const req=(extra={})=>new Request('https://studio.example/api/chat',{method:'POST',
   headers:{'content-type':'application/json'},body:JSON.stringify({
-    user:'reviewer',password:'test',live:true,prompt:'lake',...extra})})
+    live:true,prompt:'lake',...extra})})
 
-test('hosted demo requires login but no external counter or key hash',async()=>{
+test('hosted demo accepts guests even with legacy reviewer settings',async()=>{
   const chat=handler(()=>({status:'completed',fal:{phase:'finished'},output:[]}))
-  assert.equal((await chat(req(),{...env,STUDIO_PASSWORD:''})).status,503)
-  assert.equal((await chat(req({password:'bad'}),env)).status,401)
+  assert.equal((await chat(req(),{...env,STUDIO_PASSWORD:''})).status,200)
+  assert.equal((await chat(req({user:'anyone'}),env)).status,200)
   assert.equal(chat.status(env).remaining,null)
   for(let i=0;i<4;i++) assert.equal((await chat(req(),env)).status,200)
 })

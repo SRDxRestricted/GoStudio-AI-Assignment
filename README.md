@@ -9,7 +9,7 @@
 - Explore four prompt examples on the landing page. Choose a theme and take any prompt into the studio.
 - Add a local photo by file picker, drop or paste. Each live submission requires confirmation.
 - Return to the last twelve chats in this browser. The app saves prompts and result URLs locally. URLs can expire.
-- Use one server-configured reviewer login. Only the server reads FAL_KEY.
+- Open studio as a guest or choose a display name. Names only organize browser-local history and do not authenticate users.
 
 ## Version 2 — priorities
 
@@ -21,17 +21,15 @@
 ## Run locally
 
 Use Node 24 and npm. Run `npm install`, then `npm run dev`. Open http://127.0.0.1:3000.
-For local preview leave the password empty if none is configured. Choose a suggestion and press Preview.
-Preview displays a reference photo from Pexels and never contacts fal. The photos are credited in the gallery. Editing the text changes the brief only.
 Use View & save to enlarge a result. The progress bar uses fal operation counts when available. Est. marks a time-based estimate capped at 95%. The browser shows 100% after decoding the image. The final time stays in the thread.
 
 After a live edit, choose Compare. Drag the divider or focus it and use the arrow keys. Double-click to recenter. Side by side shows both images in full. Local originals are available for comparison in the current session only.
 
 ## Prompt suggestions
 
-Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it. Remote access requires a configured reviewer password.
+Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it.
 
-With Groq on, a 550 ms typing pause requests a full rewrite below the draft in either mode. The reference field, attachments, chat history and login credentials are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a rewrite on demand. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
+With Groq on, a 550 ms typing pause requests a full rewrite below the draft. The reference field, attachments, chat history are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Enhance requests a rewrite on demand. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
 
 In Live mode, enable follow-up questions to check for unresolved choices before generation. Groq may ask up to two questions. Choose an answer, type your own or skip, then review the prompt. Precise requests can proceed straight to the fal confirmation.
 
@@ -40,15 +38,13 @@ Image-aware questions require separate consent to share a reduced JPEG of the se
 For live testing add these settings to the root .env, keeping your existing FAL_KEY entry.
 
 ```dotenv
-STUDIO_USER=reviewer
-STUDIO_PASSWORD=replace-with-a-unique-private-password
 ENABLE_LIVE=true
 ```
 
-Restart the server. Sign in with those credentials, select Live and request one image.
+Restart the server. Open studio and request one image.
 Try “One minimalist coastal poster with a red sun.” Follow with “Change the sun to gold.”
 Never commit a key or put credentials in a client variable.
-Use HTTPS for hosted access and share the reviewer login privately.
+Recovery requires the signed ticket saved in this tab. Public visitors cannot search provider history by prompt.
 
 ## Photo editing
 
@@ -63,7 +59,7 @@ The client sends a conversation ID for follow-ups. A pending answer resumes the 
 The SDK prefers fal-ai/flux/schnell for a first image. The prompt requests google/nano-banana-2.1/edit for edits.
 ## Vercel demo
 
-Set FAL_KEY, GROQ_KEY, STUDIO_PASSWORD and ENABLE_LIVE=true in the server environment. The username defaults to reviewer. Override it with STUDIO_USER if needed. Redeploy after changing settings. For preview after the fal key expires, set ENABLE_LIVE=false and keep the reviewer password.
+Set FAL_KEY, GROQ_KEY and ENABLE_LIVE=true on the server. Redeploy after changes. Anyone with the link can use enabled services and consume credits. Set ENABLE_LIVE=false to disable fal submissions.
 
 No database is required. MAX_LIVE_REQUESTS optionally caps submissions per server process, including approvals and clarifications. It resets on restart and is independent across instances. Without it there is no app-level submission cap. The server validates model selections but the Agent SDK treats them as preferences.
 

@@ -27,7 +27,7 @@ export default function Home({open,brand,theme,Icon,account}){
     <header className="mast">
       {brand}
       <div className="links"><a href="#process">How it works</a><a href="#examples">Examples</a></div>
-      <div className="entry">{theme}<button onClick={()=>open()}>{account?'Studio':'Sign in'}<Icon name="arrow"/></button></div>
+      <div className="entry">{theme}<button onClick={()=>open(null,true)}>{account?'Studio':'Sign in'}<Icon name="arrow"/></button></div>
     </header>
     <section className="lead">
       <div className="intro">
@@ -50,7 +50,7 @@ export default function Home({open,brand,theme,Icon,account}){
       <h2>How it works</h2>
       <div>
         {[
-          ['Generate an image','Describe the subject, setting and light. Choose Live and confirm to generate your first image.'],
+          ['Generate an image','Describe the subject, setting and light. Confirm to generate your first image.'],
           ['Edit your own photo','Choose a JPEG, PNG or WebP from your device, up to 4 MB. Ask for a change like “Make the walls sage green.”'],
           ['Refine and compare','Keep editing in the same chat. Compare the latest version with the previous one and save the image you prefer.']
         ].map(([title,body],i)=><article key={title}><small>0{i+1}</small><div><h3>{title}</h3><p>{body}</p></div></article>)}

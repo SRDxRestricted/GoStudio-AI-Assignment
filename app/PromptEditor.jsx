@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 
-export default function PromptEditor({auth,value,change,editing,busy,editor,pick,onToggle}){
+export default function PromptEditor({value,change,editing,busy,editor,pick,onToggle}){
   const [enabled,setEnabled]=useState(true)
   const [draft,setDraft]=useState(null)
   const [result,setResult]=useState(null)
@@ -31,7 +31,7 @@ export default function PromptEditor({auth,value,change,editing,busy,editor,pick
       try{
         const response=await fetch('/api/enhance',{
           method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({...auth,prompt:value,editing})
+          body:JSON.stringify({prompt:value,editing})
         })
         const data=await response.json()
         if(controller.signal.aborted)return
@@ -43,7 +43,7 @@ export default function PromptEditor({auth,value,change,editing,busy,editor,pick
       }
     },manual?0:550)
     return ()=>{clearTimeout(timer);controller.abort()}
-  },[draft,value,enabled,busy,editing,composing,auth])
+  },[draft,value,enabled,busy,editing,composing])
 
   function accept(){
     if(!suggestion)return

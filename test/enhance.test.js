@@ -23,7 +23,6 @@ test('visual questions need consent and pass only the selected image and brief',
   })
   const args={clarify:true,image,editing:true}
   assert.equal((await suggest(request(args),env)).status,400)
-  assert.equal((await suggest(request({...args,consent:true,password:'wrong'}),env)).status,401)
   assert.deepEqual(await (await suggest(request({...args,consent:true}),env)).json(),{questions})
   assert.equal(calls,1)
 })
@@ -61,8 +60,6 @@ test('rewrite preserves full text and uses instructions for edits',async()=>{
 test('block invalid requests before provider dispatch',async()=>{
   let calls=0
   const suggest=createEnhancer(()=>{calls++})
-  assert.equal((await suggest(request({password:'incorrect'}),env)).status,401)
-  assert.equal((await suggest(request({},'example.org'),{GROQ_KEY:'test'})).status,401)
   assert.equal((await suggest(request(),{})).status,503)
   assert.equal((await suggest(request({prompt:'x'.repeat(1601)}),env)).status,400)
   assert.equal(calls,0)
@@ -84,4 +81,10 @@ test('suggestion rate limit is independent and stops at 24 calls',async()=>{
   for(let i=0;i<24;i++)assert.equal((await suggest(request(),env)).status,200)
   assert.equal((await suggest(request(),env)).status,429)
   assert.equal(count,24)
+})
+
+test('public hosted suggestions work without a reviewer account',async()=>{
+  const suggest=createEnhancer(async()=>response('A lake at sunrise'))
+  const res=await suggest(request({user:undefined,password:undefined},'example.org'),env)
+  assert.equal(res.status,200)
 })

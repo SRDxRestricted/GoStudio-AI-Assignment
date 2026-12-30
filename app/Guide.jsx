@@ -1,6 +1,6 @@
 import {useState} from 'react'
 
-export async function inspectBrief(auth,prompt,editing,source){
+export async function inspectBrief(prompt,editing,source){
   let image=source
   if(source instanceof File){
     const bitmap=await createImageBitmap(source)
@@ -13,7 +13,7 @@ export async function inspectBrief(auth,prompt,editing,source){
     image=canvas.toDataURL('image/jpeg',.8)
   }
   const res=await fetch('/api/enhance',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({...auth,clarify:true,prompt,editing,image,consent:Boolean(image)})})
+    body:JSON.stringify({clarify:true,prompt,editing,image,consent:Boolean(image)})})
   if(!res.ok)throw Error()
   const {questions}=await res.json()
   if(!Array.isArray(questions))throw Error()

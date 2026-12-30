@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
-import Landscape from './Landscape'
+
 import Home,{photos,source} from './Home'
 
 import Progress,{duration} from './Progress'
@@ -44,7 +44,7 @@ function Brand(){
 }
 function Art({turn,url}){
   const [failed,setFailed]=useState(false)
-  if(turn.scene!=null && !turn.live) return <Landscape index={turn.scene}/>
+
   return failed?<span>Image unavailable. The link may have expired.</span>:
     <img src={url} alt={turn.prompt} referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
 }
@@ -54,15 +54,15 @@ function Viewer({images,close}){
   const [slider,setSlider]=useState(images.length===2)
   const [feedback,setFeedback]=useState('')
   useEffect(()=>{dialog.current.showModal()},[])
-  async function save({turn,url},i){
+  async function save({url}){
     try {
-      const art=dialog.current.querySelectorAll('figure')[i].querySelector('.landscape')
-      const response=art?null:await fetch(url,{referrerPolicy:'no-referrer'})
+
+      const response=await fetch(url,{referrerPolicy:'no-referrer'})
       if(response && !response.ok)throw Error()
-      const blob=art?new Blob([new XMLSerializer().serializeToString(art)],{type:'image/svg+xml'}):await response.blob()
+      const blob=await response.blob()
       const link=document.createElement('a')
       link.href=URL.createObjectURL(blob)
-      link.download='Frame-'+(turn.live?'image':'sample')+'.'+(blob.type.split('/')[1]?.split('+')[0]||'png')
+      link.download='Frame-image.'+(blob.type.split('/')[1]?.split('+')[0]||'png')
       link.click()
       setTimeout(()=>URL.revokeObjectURL(link.href),30000)
     }catch{setFeedback('Download unavailable. Open the original to save it from your browser.')}
@@ -75,7 +75,7 @@ function Viewer({images,close}){
     </div>}
     {slider?<Comparison images={images}/>:<div className="gallery">{images.map((item,i)=><figure key={i}>
       <Art {...item}/>
-      <figcaption>{images.length===2?(i?'After':'Before'):item.turn.live?'Generated image':'Sample image'}
+      <figcaption>{images.length===2?(i?'After':'Before'):'Generated image'}
         <button onClick={()=>save(item,i)}><Icon name="save"/>Save</button>
         {item.turn.scene==null&&<a href={item.url} target="_blank" rel="noreferrer">Open original</a>}
       </figcaption></figure>)}</div>}
@@ -85,7 +85,7 @@ function Viewer({images,close}){
 
 export default function Studio(){
   const [auth,setAuth]=useState(null)
-  const [live,setLive]=useState(false)
+
   const [history,setHistory]=useState([])
   const [turns,setTurns]=useState([])
   const [prompt,setPrompt]=useState('')
@@ -108,33 +108,44 @@ export default function Studio(){
     refresh()
     window.addEventListener('focus',refresh)
     return ()=>{current=false;window.removeEventListener('focus',refresh)}
-  },[inside,auth,live,busy])
-  const blocked=live && (!access?.enabled || access.remaining===0)
+  },[inside,auth,busy])
+  const blocked=(!access?.enabled || access.remaining===0)
   const availability=!access?'Checking live access…':!access.enabled?
-    'Live is off. Check server credentials and ENABLE_LIVE.':
+    'Image generation is currently unavailable.':
     access.remaining===0?'Live limit reached. Check fal usage before increasing the allowance.':
-    access.remaining===null?'Live ready':
-    'Live ready · '+access.remaining+' request'+(access.remaining===1?'':'s')+' left'
+    access.remaining===null?'Live mode':
+    'Live mode · '+access.remaining+' request'+(access.remaining===1?'':'s')+' left'
   const [dark,setDark]=useState(true)
   const [file,setFile]=useState(null)
   const [preview,setPreview]=useState('')
   const picker=useRef(null)
   useEffect(()=>{
-    const sync=()=>{setInside(location.hash==='#studio');setMenu(false)}
+    const sync=()=>{
+      const studio=location.hash==='#studio'
+      if(studio&&!auth){
+        let name
+        try{name=sessionStorage.getItem('frame:displayName')}catch{}
+        startSession(name)
+      }
+      setInside(studio||location.hash==='#join')
+      setMenu(false)
+    }
     sync()
     window.addEventListener('hashchange',sync)
     try{setDark(localStorage.getItem('frame-theme')!=='light')}catch{}
     return ()=>window.removeEventListener('hashchange',sync)
-  },[])
+  },[auth])
   useEffect(()=>{
     if(!file){setPreview('');return}
     const url=URL.createObjectURL(file)
     setPreview(url)
     return ()=>URL.revokeObjectURL(url)
   },[file])
-  function enter(example){
+  function enter(example,join=false){
+    if(join&&!auth){location.hash='join';return}
+    if(!auth)startSession()
     if(example){
-      reset();setPrompt(example.prompt);setPhoto(example);setLive(false)
+      reset();setPrompt(example.prompt);setPhoto(example)
     }
     location.hash='studio'
     setInside(true)
@@ -145,8 +156,8 @@ export default function Studio(){
     if(!['image/jpeg','image/png','image/webp'].includes(image.type)||!image.size||image.size>4194304){
       setError('Choose a JPEG, PNG or WebP photo up to 4 MB.');return
     }
-    if(last&&!live)setTurns([])
-    setError('');setReference('');setAttach(false);setLive(true);setFile(image)
+
+    setError('');setReference('');setAttach(false);setFile(image)
     editor.current?.focus()
   }
   const theme=<button type="button" className="theme" aria-label={dark?'Use light theme':'Use dark theme'}
@@ -155,7 +166,7 @@ export default function Studio(){
       try{localStorage.setItem('frame-theme',dark?'light':'dark')}catch{}
     }}><Icon name={dark?'sun':'moon'}/></button>
   const brand=<a href="#top" aria-label="Frame home" className="brandLink"><Brand/></a>
-  const [show,setShow]=useState(false)
+
   const [menu,setMenu]=useState(false)
   const [viewer,setViewer]=useState(null)
   // Keep source photos in this tab only. Never serialize them into chat history.
@@ -200,10 +211,7 @@ export default function Studio(){
     if(res.status===413)throw Error('Photo too large. Choose an image up to 4 MB.')
     const json=await res.json().catch(()=>null)
     if(!json)throw Error('Server response interrupted. Check Recover result before resending.')
-    if(res.status===401 && !data.login){
-      setAuth(null);setHistory([]);setTurns([]);setFile(null);setReference('')
-      throw Error('Please sign in again with your reviewer password.')
-    }
+
     if(!res.ok) throw Error(json.error)
     return json
   }
@@ -219,7 +227,7 @@ export default function Studio(){
       return
     }
     if((prompt.trim()||file||reference)&&!confirm('Replace your unsent draft? Saved chats will stay unchanged.'))return
-    reset();setLive(true)
+    reset()
     setBranch(again?'Regenerate':'Edit from here')
     if(input instanceof File)setFile(input)
     else if(input)setReference(input)
@@ -232,33 +240,35 @@ export default function Studio(){
     }
     requestAnimationFrame(()=>editor.current?.focus())
   }
-  async function login(e){
-    e.preventDefault()
-    if(busy)return
-    setBusy(true)
-    const values=Object.fromEntries(new FormData(e.currentTarget))
-    try{
-      await post({...values,login:true})
-      setAuth(values);setError("");setShow(false)
-      try {setHistory(JSON.parse(localStorage.getItem('frame:'+values.user)||'[]'))} catch {}
-    } catch(err){setError(err.message)} finally{setBusy(false)}
+  function startSession(name){
+    const user=name?.trim()||'Guest'
+    setAuth({user})
+    try{sessionStorage.setItem('frame:displayName',user)}catch{}
+    try {setHistory(JSON.parse(localStorage.getItem('frame:public:'+user)||'[]').filter(h=>h[0]?.live))}
+    catch {setHistory([])}
   }
+  function login(e){
+    e.preventDefault()
+    startSession(new FormData(e.currentTarget).get('user'))
+    location.hash='studio'
+  }
+
   async function send(e){
     e.preventDefault()
     const recover=e.nativeEvent.submitter?.value==='recover'
     if(lock.current || (!recover && (blocked || (!pending && !prompt.trim())))) return
-    const key='frame:lookup:'+auth.user
+    const key='frame:public:lookup:'+auth.user
     let saved
     try {saved=JSON.parse(sessionStorage.getItem(key))} catch {}
     const brief=pending?'Answers sent':recover&&!prompt.trim()?saved?.prompt:prompt
     const ticket=saved?.prompt===brief && saved?.chat===last?.id ? saved?.ticket : undefined
-    if(recover&&!ticket&&(!brief?.trim()||pending)){
-      setError('Paste the exact prompt you sent, then click Recover result. This uses no generation credits.')
+    if(recover&&!ticket){
+      setError('No pending result for this chat in this tab.')
       editor.current?.focus()
       return
     }
     const form=new FormData(e.currentTarget)
-    if(live && !recover && !pending && ask && !ready){
+    if(!recover && !pending && ask && !ready){
       const inspect=!visual||confirm(file?
         'Share a reduced copy of this photo with Groq for image-specific questions? Cancel skips the questions.':
         'Share this image link and prompt with Groq for image-specific questions? Cancel skips the questions.')
@@ -266,7 +276,7 @@ export default function Studio(){
         lock.current=true;setBusy(true);setError('')
         setWorking({start:performance.now(),text:prompt,thinking:true,label:visual?'Looking at the image':'Reading your prompt'})
         try{
-          const questions=await inspectBrief(auth,prompt,Boolean(visual||last?.conversation),visual)
+          const questions=await inspectBrief(prompt,Boolean(visual||last?.conversation),visual)
           if(questions.length){setGuide(questions);return}
           setReviewed({prompt,visual,turn:last})
         }catch{
@@ -282,9 +292,9 @@ export default function Studio(){
     if(!recover && Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
-    if(live && !recover && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
+    if(!recover && !confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
     const start=performance.now()
-    const label=recover?'Checking fal history':!live?'Loading preview':pending?'Continuing request':
+    const label=recover?'Checking fal history':pending?'Continuing request':
       (last?.conversation||reference||file)?'Editing image':'Generating image'
     setWorking({start,label,text:brief})
     lock.current=true;setBusy(true);setError('')
@@ -292,11 +302,11 @@ export default function Studio(){
       const remember=ticket=>{
         try{sessionStorage.setItem(key,JSON.stringify({prompt:brief,chat:last?.id,ticket}))}catch{}
       }
-      if(live&&!recover)remember()
+      if(!recover)remember()
       let response=recover
-        ? await post({...auth,recover:true,prompt:brief,ticket,conversation:last?.conversation})
-        : await post({...auth,prompt,reference,live,track:live,conversation:last?.conversation,pending,answers,
-            ...(!pending&&live?{model,ratio:ratio||undefined}:{})},file)
+        ? await post({recover:true,prompt:brief,ticket,conversation:last?.conversation})
+        : await post({prompt,reference,live:true,track:true,conversation:last?.conversation,pending,answers,
+            ...(!pending?{model,ratio:ratio||undefined}:{})},file)
       let failures=0
       while(response.ticket){
         setWorking({start,label,text:brief,percent:response.percent,queued:response.queued})
@@ -304,14 +314,14 @@ export default function Studio(){
         if(performance.now()-start>120000)throw Error('Still waiting for fal. Use Recover result to check again.')
         await new Promise(resolve=>setTimeout(resolve,2000))
         try{
-          response=await post({...auth,recover:true,ticket:response.ticket})
+          response=await post({recover:true,ticket:response.ticket})
           failures=0
         }catch(err){
-          if(++failures>=3 || err.message.startsWith('Please sign in'))
+          if(++failures>=3)
             throw Error('Observation interrupted. Use Recover result to check again without generating twice.')
         }
       }
-      const images=live?response.images:[source(photo.id)]
+      const images=response.images
       if(images.length){
         setWorking({start,label:'Loading image',text:brief,percent:99})
         const img=new Image()
@@ -325,18 +335,18 @@ export default function Studio(){
       }
       const elapsed=performance.now()-start
       const id=last?.id || crypto.randomUUID()
-      const next=[...turns,{...response,id,live,images,elapsed,prompt:pending&&!recover&&pending.approval?answers:brief}]
+      const next=[...turns,{...response,id,live:true,images,elapsed,prompt:pending&&!recover&&pending.approval?answers:brief}]
       const original=file||reference||(pending&&originals.current.get(last))
       if(reference&&history.some(chat=>chat.some(t=>t.live&&t.images.includes(reference))))next.at(-1).sourceImage=reference
-      if(live&&!recover)Object.assign(next.at(-1),{model:pending?last.model:model,ratio:pending?last.ratio:ratio,needsOriginal:!!original})
+      if(!recover)Object.assign(next.at(-1),{model:pending?last.model:model,ratio:pending?last.ratio:ratio,needsOriginal:!!original})
       setBranch('')
       if(original)originals.current.set(next.at(-1),original)
       setFile(null);setAttach(false);setTurns(next);setPrompt('');setReference('')
       const updated=[next,...history.filter(h=>h[0].id!==id)].slice(0,12)
       setHistory(updated)
-      try {localStorage.setItem('frame:'+auth.user,JSON.stringify(updated))}
+      try {localStorage.setItem('frame:public:'+auth.user,JSON.stringify(updated))}
       catch {setError('Storage full. This chat is available until you close the page.')}
-      if(live)try{sessionStorage.removeItem(key)}catch{}
+      try{sessionStorage.removeItem(key)}catch{}
     } catch(err){setError(err instanceof TypeError?'Connection interrupted. Use Recover result before resending.':err.message)}
     finally{lock.current=false;setBusy(false)}
   }
@@ -344,33 +354,21 @@ export default function Studio(){
   function choose(i){
     setPhoto(photos[i]);setPrompt(photos[i].prompt);editor.current?.focus()
   }
-  function mode(next){
-    if(next===live)return
-    setGuide(null);setReviewed(null)
-    if(turns.length) reset()
-    if(!next){setFile(null);setReference('');setAttach(false)}
-    setLive(next)
-  }
+
   const skin=dark?'dark':'light'
   if(!inside)return <div data-theme={skin}><Home brand={brand} theme={theme} open={enter} Icon={Icon} account={auth}/></div>
   if(!auth)return <main data-theme={skin} className="gate">
     <section className="login">
       <div className="row">{brand}{theme}</div>
       <form onSubmit={login}>
-        <h1>Sign in</h1>
-        <p>Open your Frame studio.</p>
-        <label htmlFor="login">Login ID</label>
-        <input id="login" name="user" autoComplete="username" defaultValue="reviewer" required/>
-        <label htmlFor="password">Password</label>
-        <div className="secret"><input id="password" name="password" type={show?'text':'password'}
-          autoComplete="current-password" required={access?.requiresPassword} placeholder="Enter your password"/>
-          <button type="button" aria-label={show?'Hide password':'Show password'} onClick={()=>setShow(!show)}>
-            <Icon name={show?'hide':'eye'}/></button></div>
-        <button className="accent enter" disabled={busy}>{busy?'Opening…':'Open studio'}<Icon name="next"/></button>
-        {error&&<p role="alert">{error}</p>}
-        <small>{access?.requiresPassword?'Use your reviewer password.':'Leave blank if no local password is set.'}</small>
+        <h1>Join the studio</h1>
+        <p>Use any name or continue as a guest.</p>
+        <label htmlFor="login">Display name (optional)</label>
+        <input id="login" name="user" autoComplete="off" maxLength={60} placeholder="Guest"/>
+        <button className="accent enter">Open studio<Icon name="next"/></button>
+        <small>Chats are saved in this browser. Anyone using it can reopen them.</small>
       </form>
-      <div className="credit">{access?.enabled?availability:'Preview is free of charge'}</div>
+
     </section>
     <section className="showcase" aria-label="Reference photograph">
       <img src={source(photo.id)} alt={photo.prompt}/>
@@ -384,20 +382,17 @@ export default function Studio(){
       <h3>Recent chats</h3>
       <nav aria-label="Recent chats">{history.length===0&&<p>Chats you start on this device will appear here.</p>}
       {history.map(h=><button key={h[0].id} disabled={busy} className={last?.id===h[0].id?'current':''}
-        title={h[0].prompt} onClick={()=>{reset();setTurns(h);setLive(h[0].live);setPhoto(photos.find(p=>source(p.id)===h[0].images[0])??photos[0])}}>
+        title={h[0].prompt} onClick={()=>{reset();setTurns(h);setPhoto(photos.find(p=>source(p.id)===h[0].images[0])??photos[0])}}>
         <Icon name="chat"/><span>{h[0].prompt}</span>{h[0].live&&<i/>}</button>)}</nav>
       <div className="profile"><b>{auth.user[0].toUpperCase()}</b><span>{auth.user}</span>
         <button aria-label="Sign out" title="Sign out" disabled={busy}
-          onClick={()=>{reset();setAuth(null);setHistory([]);setLive(false);setPhoto(photos[0]);location.hash="top"}}><Icon name="exit"/></button></div>
+          onClick={()=>{reset();try{sessionStorage.removeItem('frame:displayName')}catch{};setAuth(null);setHistory([]);setPhoto(photos[0]);location.hash="top"}}><Icon name="exit"/></button></div>
     </aside>
     <section className="workspace">
       <header><button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
         <strong>{last?turns[0].prompt:'Image studio'}</strong>
         {theme}
-        <div className="switch" role="group" aria-label="Generation mode">
-          <button disabled={busy} aria-pressed={!live} onClick={()=>mode(false)}>Preview</button>
-          <button disabled={busy} aria-pressed={live} onClick={()=>mode(true)}>Live</button>
-        </div>
+
         <button className="mobile" disabled={busy} aria-label="New chat" onClick={reset}><Icon name="plus"/></button>
       </header>
       <div className={last||busy||guide?'session':'welcome'}>
@@ -407,9 +402,9 @@ export default function Studio(){
             const previous=turns.slice(0,i).findLast(t=>t.images.length)
             return <article key={i}>
               <p className="bubble">{turn.prompt}</p>
-              <div className="byline"><Brand/>{!turn.live&&<small>Sample</small>}
+              <div className="byline"><Brand/>
                 {turn.elapsed!=null&&<time title="Elapsed time">{duration(turn.elapsed)}</time>}</div>
-              <p>{turn.live?turn.text:'Preview shows a reference image. Switch to Live to generate or edit.'}</p>
+              <p>{turn.text}</p>
               {turn.images.map((url,j)=>{
                 const item={turn,url}
                 return <div key={j} className="result">
@@ -449,19 +444,19 @@ export default function Studio(){
 
         <><input type="file" hidden aria-label="Local photo" ref={picker} accept="image/jpeg,image/png,image/webp"
             onChange={e=>{pick(e.target.files[0]);e.target.value=''}}/>
-          {live&&branch&&<div className="uploadPreview">
+          {branch&&<div className="uploadPreview">
             {reference&&<img src={reference} alt="Branch source" referrerPolicy="no-referrer"/>}
             <div><strong>{branch}</strong><small>New chat · Original saved</small></div>
             <button type="button" disabled={busy} onClick={reset}>Clear</button></div>}
           {file&&<div className="uploadPreview">
             {preview&&<img src={preview} alt="Selected photo"/>}<div><strong>{file.name}</strong><small>On this device until you confirm</small></div>
             <button type="button" aria-label="Remove photo" disabled={busy} onClick={()=>setFile(null)}><Icon name="close"/></button></div>}
-          <PromptEditor key={last?.id||'new'} auth={auth} value={prompt} change={setPrompt} busy={busy||!!guide} pick={pick} editor={editor}
+          <PromptEditor key={last?.id||'new'} value={prompt} change={setPrompt} busy={busy||!!guide} pick={pick} editor={editor}
             onToggle={setAsk}
-            editing={Boolean(live&&(last?.conversation||file||attach))}/>
-          {live&&attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
+            editing={Boolean(last?.conversation||file||attach)}/>
+          {attach&&<input type="url" aria-label="Reference image URL" placeholder="Paste an HTTPS image URL" value={reference}
             disabled={busy} onChange={e=>setReference(e.target.value)}/>}
-          {live&&<div className="controls">
+          <div className="controls">
             <select disabled={busy} aria-label="Preferred model" value={model}
               onChange={e=>setChoices({...choices,[task]:e.target.value})}>
               {models.map(([id,label])=><option key={id} value={id}>{label}</option>)}
@@ -470,21 +465,21 @@ export default function Studio(){
               <option value="">Auto ratio</option>
               {ratios.map(r=><option key={r}>{r}</option>)}
             </select>
-          </div>}
-          {live&&<label className="guidance"><input type="checkbox" checked={ask} disabled={busy}
+          </div>
+          <label className="guidance"><input type="checkbox" checked={ask} disabled={busy}
             onChange={e=>{setAsk(e.target.checked);setReviewed(null)}}/>
-            {ask&&ready?'Prompt reviewed':'Ask follow-up questions with Groq if needed'}</label>}
+            {ask&&ready?'Prompt reviewed':'Ask follow-up questions with Groq if needed'}</label>
           <div className="row">
             <button type="button" className="reference" disabled={busy} onClick={()=>picker.current?.click()} title="JPEG, PNG or WebP up to 4 MB">
               <Icon name="image"/>{file?'Replace photo':'Add photo'}</button>
-            {live&&!file&&<button type="button" className="reference" disabled={busy} onClick={()=>{setAttach(!attach);setReference('')}}>
+            {!file&&<button type="button" className="reference" disabled={busy} onClick={()=>{setAttach(!attach);setReference('')}}>
               <Icon name={attach?'close':'link'}/>{attach?'Remove':'URL'}</button>}
-            <button className="accent" disabled={busy||blocked||!prompt.trim()}>{live?(last||reference||file?'Edit':'Generate'):'Preview'}<Icon name="up"/></button>
+            <button className="accent" disabled={busy||blocked||!prompt.trim()}>{last||reference||file?'Edit':'Generate'}<Icon name="up"/></button>
           </div></>}
-          {live&&access?.enabled&&<button type="submit" value="recover" className="reference"
+          {access?.enabled&&<button type="submit" value="recover" className="reference"
             formNoValidate disabled={busy}>Recover result · No credits used</button>}
           </form>
-          <small className="notice">{live?availability+(blocked?'':' · You’ll confirm before using credits.'):'Preview is free. Select Live to generate or edit an image.'}</small>
+          <small className="notice">{availability+(blocked?'':' · You’ll confirm before using credits.')}</small>
         </footer>
         {!last&&!busy&&!guide&&<section className="ideas"><h3>Try a prompt</h3>
           <div>{photos.slice(0,3).map(({id,title,prompt},i)=><button key={title} title={prompt} onClick={()=>choose(i)}>

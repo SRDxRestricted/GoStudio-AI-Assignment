@@ -13,10 +13,10 @@ async function request(bytes, changes={}, type='image/png'){
   return req
 }
 
-test('reject invalid, unsigned and preview uploads before a provider call',async()=>{
+test('reject invalid and non-live uploads before a provider call',async()=>{
   let count=0
   const chat=handler(()=>{count++})
-  for(const [body,status] of [[{password:'bad'},401],[{live:false},400],[{reference:'https://example.org/x'},400],[{},400]]){
+  for(const [body,status] of [[{live:false},400],[{reference:'https://example.org/x'},400],[{},400]]){
     assert.equal((await chat(await request('invalid',body),env)).status,status)
   }
   const large=await request('x')
