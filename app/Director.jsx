@@ -4,15 +4,8 @@ import {formatReply} from './DirectorText'
 
 export function WorkspaceSwitch({director=false}){
   return <nav className="workspaceSwitch" aria-label="Switch workspace">
-    <a href="#studio" aria-current={!director?'page':undefined}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.6"/>
-        <path d="m4 18 5-5 3 3 4-5 5 5"/>
-      </svg>Image Studio
-    </a>
-    <a href="#director" aria-current={director?'page':undefined}>
-      <span aria-hidden="true">✳</span>Director
-    </a>
+    <a href="#studio" aria-current={!director?'page':undefined}>Image Studio</a>
+    <a href="#director" aria-current={director?'page':undefined}>Director</a>
   </nav>
 }
 

@@ -1,13 +1,10 @@
 .workspaceSwitch{display:flex;flex:0 0 auto;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:24px;background:var(--side)}
 .workspaceSwitch a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 15px;border-radius:20px;font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap;text-decoration:none;transition:background-color .16s,color .16s}
-.workspaceSwitch svg{width:17px;height:17px}
-.workspaceSwitch span{font-size:18px;line-height:1}
 .workspaceSwitch a:hover{background:var(--soft);color:var(--ink)}
 .workspaceSwitch a:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .workspaceSwitch a[aria-current]{background:var(--accent);color:var(--action)}
 @media(max-width:440px){
   .workspaceSwitch a{padding:0 10px;font-size:13px}
-  .workspaceSwitch :is(svg,span){display:none}
 }
 @media(max-width:360px){
   .workspace header{padding:0 5px;gap:1px}
