@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import './director.css'
+import {formatReply} from './DirectorText'
 
 const welcome="Hey, I’m Frame’s Director. I’ll help turn your rough idea into a clear design strategy. What are you working on?"
 const starters=[
@@ -9,10 +10,10 @@ const starters=[
 ]
 
 function Reply({text}){
-  const colors=[...new Set(text.match(/#[a-f\d]{6}\b/gi))].slice(0,6)
+  const {content,colors}=formatReply(text)
   return <div className="direction">
     <h3><span aria-hidden="true">✳</span> Director</h3>
-    <p>{text}</p>
+    <p>{content}</p>
     {!!colors.length&&<div className="palette">{colors.map(color=>
       <span key={color}><i style={{backgroundColor:color}}/>{color}</span>)}</div>}
   </div>
