@@ -14,7 +14,7 @@ import './interaction.css'
 
 async function readStatus(){
   try{
-    const res=await fetch('/api/chat',{cache:'no-store'})
+    const res=await fetch('/api/chat',{cache:'no-store',signal:AbortSignal.timeout(10000)})
     return res.ok?await res.json():null
   }catch{return null}
 }
@@ -123,15 +123,24 @@ export default function Studio(){
   const [inside,setInside]=useState(false)
   const [access,setAccess]=useState(null)
   useEffect(()=>{
-    if(!inside)return
+    if(!inside&&!directing)return
     let current=true
-    const refresh=()=>readStatus().then(status=>{if(current)setAccess(status)})
+    let retry
+    let request=0
+    const refresh=async()=>{
+      clearTimeout(retry)
+      const id=++request
+      const status=await readStatus()
+      if(!current||id!==request)return
+      setAccess(status||{failed:true})
+      if(!status)retry=setTimeout(refresh,10000)
+    }
     refresh()
     window.addEventListener('focus',refresh)
-    return ()=>{current=false;window.removeEventListener('focus',refresh)}
-  },[inside,auth,busy])
+    return ()=>{current=false;clearTimeout(retry);window.removeEventListener('focus',refresh)}
+  },[inside,directing,auth,busy])
   const blocked=(!access?.enabled || access.remaining===0)
-  const availability=!access?'Checking live access…':!access.enabled?
+  const availability=!access?'Checking live access…':access.failed?'Access check failed. Retrying…':!access.enabled?
     'Image generation is currently unavailable.':
     'Live request limit reached.'
   const [dark,setDark]=useState(true)
