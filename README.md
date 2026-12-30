@@ -43,12 +43,11 @@ For live testing add these settings to the root .env, keeping your existing FAL_
 STUDIO_USER=reviewer
 STUDIO_PASSWORD=replace-with-a-unique-private-password
 ENABLE_LIVE=true
-MAX_LIVE_REQUESTS=2
 ```
 
 Restart the server. Sign in with those credentials, select Live and request one image.
 Try “One minimalist coastal poster with a red sun.” Follow with “Change the sun to gold.”
-A clarification or approval also counts as a request. Never commit a key or put credentials in a client variable.
+Never commit a key or put credentials in a client variable.
 Use HTTPS for hosted access and share the reviewer login privately.
 
 ## Photo editing
@@ -62,17 +61,11 @@ The server checks the file, applies orientation, strips metadata and converts to
 Next.js App Router with JavaScript. The [fal Agent SDK](https://fal.ai/docs/documentation/agent/sdk/quickstart) runs in lib/chat.js.
 The client sends a conversation ID for follow-ups. A pending answer resumes the existing response.
 The SDK prefers fal-ai/flux/schnell for a first image. The prompt requests google/nano-banana-2.1/edit for edits.
-## Vercel and production safeguards
+## Vercel demo
 
-Set STUDIO_PASSWORD even for hosted preview. For live access use the local live settings above plus these server-only settings.
+Set FAL_KEY, GROQ_KEY, STUDIO_PASSWORD and ENABLE_LIVE=true in the server environment. The username defaults to reviewer. Override it with STUDIO_USER if needed. Redeploy after changing settings. For preview after the fal key expires, set ENABLE_LIVE=false and keep the reviewer password.
 
-1. Confirm with the key owner that fal enforces the six image endpoints in lib/controls.js for Agent operations. The SDK only accepts preferences. Do not enable live mode on an unrestricted key. After verification, pin that exact key by setting FAL_RESTRICTED_KEY_SHA256 to the output of this local command. The hash detects replacement, not permission changes.
-
-    node --env-file=.env -e "console.log(require('node:crypto').createHash('sha256').update(process.env.FAL_KEY).digest('hex'))"
-
-2. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN for one shared Upstash Redis database. In its console run SET frame:live:used 0 NX once for a fresh budget. Never reset a used or missing counter without reconciling fal activity. Keep all deployments using the same key on the same database and limit.
-3. Set MAX_LIVE_REQUESTS to the total allowed submissions across reviewers. Each submission reserves one slot atomically, including clarifications and approvals. Timeouts retain their slot. Recovery does not consume a slot. Missing counters or storage failures block generation. Development uses an in-memory counter.
-4. Check the live balance after deployment and verify a second browser sees the same remaining allowance. A submission can trigger multiple operations, so this is not a monetary cap. Keep the provider budget limited and disable live access when the key expires.
+No database is required. MAX_LIVE_REQUESTS optionally caps submissions per server process, including approvals and clarifications. It resets on restart and is independent across instances. Without it there is no app-level submission cap. The server validates model selections but the Agent SDK treats them as preferences.
 
 Local storage is visible to anyone with access to the same browser profile, including after logout.
 

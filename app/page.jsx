@@ -109,10 +109,11 @@ export default function Studio(){
     window.addEventListener('focus',refresh)
     return ()=>{current=false;window.removeEventListener('focus',refresh)}
   },[inside,auth,live,busy])
-  const blocked=live && (!access?.enabled || !access.remaining)
+  const blocked=live && (!access?.enabled || access.remaining===0)
   const availability=!access?'Checking live access…':!access.enabled?
-    'Live is off. Check server credentials and quota settings.':
-    !access.remaining?'Live limit reached. Check fal usage before increasing the allowance.':
+    'Live is off. Check server credentials and ENABLE_LIVE.':
+    access.remaining===0?'Live limit reached. Check fal usage before increasing the allowance.':
+    access.remaining===null?'Live ready':
     'Live ready · '+access.remaining+' request'+(access.remaining===1?'':'s')+' left'
   const [dark,setDark]=useState(true)
   const [file,setFile]=useState(null)
