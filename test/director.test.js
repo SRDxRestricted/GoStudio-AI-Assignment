@@ -41,13 +41,20 @@ test('Director protects provider error details',async()=>{
   assert.doesNotMatch(await result.text(),/private key/)
 })
 
-async function simulate(data,lines){
+async function simulate(data,lines,full=false){
   const director=createDirector(async()=>Response.json({choices:[{message:{content:JSON.stringify(data)}}]}))
   const history=lines.map((content,i)=>({role:i%2?'assistant':'user',content}))
   const result=await director(req(history),env)
   assert.equal(result.status,200)
-  return (await result.json()).text
+  const reply=await result.json()
+  return full?reply:reply.text
 }
+test('comparison handoff keeps sports brand answers on one line',async()=>{
+  const options=['Run','Jump','Play'].map(title=>({title,concept:'Ball',type:'Sans',palette:'#FF0000',fit:'Bold',tradeoff:'Small sizes'}))
+  const result=await simulate({kind:'comparison',options,recommendation:'Run for speed.'},
+    ['Sports equipment','Brand name?','brand name is play it'],true)
+  assert.equal(result.context,'Sports equipment\nbrand name is play it')
+})
 const logo='I want a logo for my new clothing brand'
 const facts={kind:'brand',name:'Thread',audience:'students',difference:'repairable seams'}
 test('brand intake asks plain questions and accepts partial answers across turns',async()=>{

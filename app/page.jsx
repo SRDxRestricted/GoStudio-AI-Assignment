@@ -2,6 +2,7 @@
 import {useState,useEffect,useRef} from 'react'
 
 import Director from './Director'
+import {restoreTurn} from './DirectorText'
 import Home,{photos,source} from './Home'
 
 import Progress,{duration} from './Progress'
@@ -272,7 +273,7 @@ export default function Studio(){
     const user=name?.trim()||'Guest'
     setAuth({user})
     try{sessionStorage.setItem('frame:displayName',user)}catch{}
-    try {setHistory(JSON.parse(localStorage.getItem('frame:public:'+user)||'[]').filter(h=>h[0]?.live))}
+    try {setHistory(JSON.parse(localStorage.getItem('frame:public:'+user)||'[]').filter(h=>h[0]?.live).map(chat=>chat.map(restoreTurn)))}
     catch {setHistory([])}
   }
   function login(e){

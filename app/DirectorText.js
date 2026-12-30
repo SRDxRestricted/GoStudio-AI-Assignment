@@ -6,14 +6,25 @@ function cells(line){
     .map(cell=>cell.trim().replace(/\\\|/g,'|'))
 }
 
+const intro='Generate one finished image for this brief. Follow only the selected direction.'
+
+// Older comparisons joined individual characters with newlines.
+export function repairDirection(text){
+  return text.replace(/^(?:[^\r\n]\n){4,}[^\r\n]$/gmu,run=>run.replaceAll('\n',''))
+}
+
+export function restoreTurn(turn){
+  return turn.prompt?.startsWith(intro)?{...turn,prompt:repairDirection(turn.prompt)}:turn
+}
+
 function actions(headings,rows,action){
   if(!action||headings[0]!=='Direction'||rows[0][0]!=='Visual idea')return null
   return h('tfoot',null,h('tr',null,
     h('th',{scope:'row'},action.notice||'Uses fal credits'),
     headings.slice(1).map((title,i)=>{
       const prompt=[
-        'Generate one finished image for this brief. Follow only the selected direction.',
-        action.context.slice(0,720),
+        intro,
+        repairDirection(action.context).slice(0,720),
         'Direction: '+title.slice(0,80),
         ...rows.filter(([key])=>key!=='Trade-off').map(row=>row[0]+': '+row[i+1].slice(0,150))
       ].join('\n').slice(0,1600)

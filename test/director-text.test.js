@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {formatReply} from '../app/DirectorText.js'
+import {formatReply,restoreTurn} from '../app/DirectorText.js'
+
+test('restores saved Director prompts without altering ordinary multiline messages',()=>{
+  const answer='brand name is play it'
+  const broken=[...answer].join('\n')
+  const prefix='Generate one finished image for this brief. Follow only the selected direction.\nSports equipment\n'
+  assert.equal(restoreTurn({prompt:prefix+broken+'\nDirection: Bold'}).prompt,prefix+answer+'\nDirection: Bold')
+  assert.equal(restoreTurn({prompt:broken}).prompt,broken)
+})
 
 test('renders bold labels and inline colors for stored or new replies',()=>{
   const {content,colors}=formatReply('**Color**: Green #4CAF50 for the leaf, brown #6D4C41 for the bean, white #FFFFFF background.')
