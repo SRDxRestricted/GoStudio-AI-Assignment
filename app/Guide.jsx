@@ -20,21 +20,19 @@ export async function inspectBrief(prompt,editing,source){
   return questions
 }
 
-export default function Guide({questions,prompt,finish,cancel}){
+export default function Guide({questions,finish,cancel}){
   const [index,setIndex]=useState(0)
   const [answers,setAnswers]=useState({})
   const q=questions[index]
   const answer=answers[index]||''
   const choose=value=>setAnswers({...answers,[index]:value})
   const last=index===questions.length-1
-  const brief=[prompt,...questions.flatMap((item,i)=>answers[i]?.trim()?
-    [item.text+' '+answers[i].trim()]:[])].join('\n')
-  const long=brief.length>1600
-  return <article>
-    <p className="bubble">{prompt}</p>
-    <form className="guide" onSubmit={e=>{
+  const choices=questions.flatMap((item,i)=>answers[i]?.trim()
+    ? [{question:item.text,answer:answers[i].trim()}] : [])
+  return <form className="guide" onSubmit={e=>{
       e.preventDefault()
-      if(!long)last?finish(brief):setIndex(index+1)
+      if(last)finish(choices)
+      else setIndex(index+1)
     }}>
       <small>Frame · {index+1} of {questions.length}</small>
       <h3 aria-live="polite">{q.text}</h3>
@@ -42,12 +40,10 @@ export default function Guide({questions,prompt,finish,cancel}){
         aria-pressed={answer===option} onClick={()=>choose(answer===option?'':option)}>{option}</button>)}
       <input aria-label="Your own answer" placeholder="Or write your own answer" maxLength={240}
         value={q.options.includes(answer)?'':answer} onChange={e=>choose(e.target.value)}/>
-      {long&&<small role="alert">Shorten the answer or skip to fit 1,600 characters.</small>}
       <div className="row">
         <button type="button" onClick={()=>index?setIndex(index-1):cancel()}>{index?'Back':'Edit prompt'}</button>
-        <button type="button" onClick={()=>finish(prompt)}>Skip all</button>
-        <button className="accent" disabled={long}>{last?'Review prompt':answer.trim()?'Next':'Skip'}</button>
+        <button type="button" onClick={()=>finish([])}>Skip all</button>
+        <button className="accent">{last?'Continue':answer.trim()?'Next':'Skip'}</button>
       </div>
     </form>
-  </article>
 }

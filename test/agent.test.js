@@ -174,3 +174,24 @@ test('paid generation and follow-up edit', {skip: process.env.RUN_FAL_SMOKE !== 
   await generateAndEdit({FAL_KEY: process.env.FAL_KEY, STUDIO_PASSWORD: randomUUID(),
     ENABLE_LIVE: 'true', MAX_LIVE_REQUESTS: '2'})
 })
+
+test('follow-up choices reach fal without changing the visible brief or response',async t=>{
+  const requests=mockFal(t)
+  const prompt='Red mug'
+  const clarifications=[{question:'What background?',answer:'Warm stone'},{question:'Lighting?',answer:'Sunrise'}]
+  const result=await studio(offline)({prompt,clarifications})
+  const [brief,context]=requests[0].input[0].content
+  assert.deepEqual(brief,{type:'input_text',text:'Please create one image. Red mug'})
+  assert.ok(context.text.endsWith(JSON.stringify(clarifications)))
+  assert.doesNotMatch(JSON.stringify(result),/Warm stone|Sunrise/)
+})
+
+test('malformed follow-ups cannot dispatch a generation',async()=>{
+  const chat=handler(()=>assert.fail('unexpected generation'))
+  for(const clarifications of [null,{},[null],[{question:'Light?',answer:' '.repeat(3)}],
+    [{question:'Light?',answer:'x'.repeat(241)}],Array(3).fill({question:'Color?',answer:'Blue'})]){
+    const res=await chat(new Request('http://localhost/api/chat',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({live:true,prompt:'Mug',clarifications})}),offline)
+    assert.equal(res.status,400)
+  }
+})

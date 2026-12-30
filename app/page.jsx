@@ -83,6 +83,26 @@ function Viewer({images,close}){
   </dialog>
 }
 
+function Message({text}){
+  const content=useRef(null)
+  const [expanded,setExpanded]=useState(false)
+  const [truncated,setTruncated]=useState(false)
+  useEffect(()=>{
+    if(expanded)return
+    const node=content.current
+    const measure=()=>setTruncated(node.scrollHeight>node.clientHeight+1)
+    measure()
+    const observer=new ResizeObserver(measure)
+    observer.observe(node)
+    return ()=>observer.disconnect()
+  },[text,expanded])
+  return <div className="bubble">
+    <p ref={content} className={expanded?'':'collapsed'}>{text}</p>
+    {(expanded||truncated)&&<button type="button" aria-expanded={expanded}
+      onClick={()=>setExpanded(!expanded)}>{expanded?'Show less':'Show more'}</button>}
+  </div>
+}
+
 export default function Studio(){
   const [auth,setAuth]=useState(null)
 
@@ -187,9 +207,9 @@ export default function Studio(){
   useEffect(()=>{bottom.current?.scrollIntoView({behavior:'smooth'})},[turns,busy,error,guide])
   const visual=file||reference||turns.findLast(t=>t.live&&t.images.length)?.images[0]
   const ready=reviewed?.prompt===prompt && reviewed.visual===visual && reviewed.turn===last
-  function review(text){
-    setReviewed({prompt:text,visual,turn:last})
-    setPrompt(text);setGuide(null)
+  function editBrief(){
+    setPrompt(guide.brief)
+    setGuide(null)
     requestAnimationFrame(()=>editor.current?.focus())
   }
 
@@ -255,6 +275,7 @@ export default function Studio(){
     if(lock.current || blocked || (!pending && !prompt.trim())) return
     const brief=pending?'Answers sent':prompt
     const form=new FormData(e.currentTarget)
+    setPrompt('')
     if(!pending && !ready){
       const inspect=!visual||confirm(file?
         'Share a reduced copy of this photo with Groq for image-specific questions? Cancel skips the questions.':
@@ -264,9 +285,10 @@ export default function Studio(){
         setWorking({start:performance.now(),text:prompt,thinking:true,label:visual?'Looking at the image':'Reading your prompt'})
         try{
           const questions=await inspectBrief(prompt,Boolean(visual||last?.conversation),visual)
-          if(questions.length){setGuide(questions);return}
+          if(questions.length){setGuide({questions,brief});return}
           setReviewed({prompt,visual,turn:last})
         }catch{
+          setPrompt(brief)
           setError('Questions unavailable. Your prompt is unchanged. Send again to continue without questions.')
           setReviewed({prompt,visual,turn:last})
           return
@@ -279,14 +301,24 @@ export default function Studio(){
     if(Array.isArray(answers) && answers.some(a=>!a.text&&!a.selected_option_ids.length)){
       setError('Answer each question before continuing.');return
     }
-    if(!confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')) return
+    return generate(brief,answers,ready?reviewed.clarifications:[])
+  }
+
+  async function generate(brief,answers,clarifications=[]){
+    if(lock.current)return
+    if(!confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')){
+      if(!guide&&!pending)setPrompt(brief)
+      return
+    }
+    setGuide(null)
+    if(!pending)setReviewed({prompt:brief,visual,turn:last,clarifications})
     const start=performance.now()
     const label=pending?'Continuing request':
       (last?.conversation||reference||file)?'Editing image':'Generating image'
     setWorking({start,label,text:brief})
     lock.current=true;setBusy(true);setError('')
     try{
-      let response=await post({prompt,reference,live:true,track:true,conversation:last?.conversation,pending,answers,
+      let response=await post({prompt:brief,clarifications,reference,live:true,track:true,conversation:last?.conversation,pending,answers,
             ...(!pending?{model,ratio:ratio||undefined}:{})},file)
       let failures=0
       while(response.ticket){
@@ -326,7 +358,9 @@ export default function Studio(){
       setHistory(updated)
       try {localStorage.setItem('frame:public:'+auth.user,JSON.stringify(updated))}
       catch {setError('Storage full. This chat is available until you close the page.')}
-    } catch(err){setError(err instanceof TypeError?'Connection interrupted. The request may still finish.':err.message)}
+    } catch(err){
+      if(!pending)setPrompt(brief)
+      setError(err instanceof TypeError?'Connection interrupted. The request may still finish.':err.message)}
     finally{lock.current=false;setBusy(false)}
   }
 
@@ -369,7 +403,7 @@ export default function Studio(){
     </aside>
     <section className="workspace">
       <header><button className="mobile" aria-label="Open sidebar" onClick={()=>setMenu(true)}><Icon name="menu"/></button>
-        <strong>{last?turns[0].prompt:'Image studio'}</strong>
+        <strong>Image studio</strong>
         {theme}
 
         <button className="mobile" disabled={busy} aria-label="New chat" onClick={reset}><Icon name="plus"/></button>
@@ -380,7 +414,7 @@ export default function Studio(){
           {turns.map((turn,i)=>{
             const previous=turns.slice(0,i).findLast(t=>t.images.length)
             return <article key={i}>
-              <p className="bubble">{turn.prompt}</p>
+              <Message text={turn.prompt}/>
               <div className="byline"><Brand/>
                 {turn.elapsed!=null&&<time title="Elapsed time">{duration(turn.elapsed)}</time>}</div>
               <p>{turn.text}</p>
@@ -406,8 +440,9 @@ export default function Studio(){
               {turn.warning&&<p role="alert">{turn.warning}</p>}
             </article>
           })}
-          {busy&&working&&<><p className="bubble">{working.text}</p><Progress {...working}/></>}
-          {guide&&<Guide questions={guide} prompt={prompt} finish={review} cancel={()=>setGuide(null)}/>}
+          {busy&&working&&<><div className="sending"><Message text={working.text}/></div><Progress {...working}/></>}
+          {guide&&<article><Message text={guide.brief}/><Guide questions={guide.questions}
+            finish={choices=>generate(guide.brief,undefined,choices)} cancel={editBrief}/></article>}
           <div ref={bottom}/>
         </section>}
         <footer hidden={!!guide}>
