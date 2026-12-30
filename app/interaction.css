@@ -45,3 +45,15 @@
 .assist kbd{border:1px solid var(--line);padding:1px 5px;border-radius:3px;font:12px Arial,sans-serif}
 .assist button:hover{color:var(--ink)}
 @media(max-width:500px){.assist{gap:2px}.assist button{padding:6px 3px}.assist [role=status]:not(:empty){max-width:48%}}
+
+.renderDots{display:inline-flex;align-items:center;gap:4px;padding:0 2px;color:var(--accent)}
+.renderDots i{width:5px;height:5px;border-radius:50%;background:currentColor}
+@media(prefers-reduced-motion:no-preference){
+  .renderDots i{animation:renderPulse 1.25s ease-in-out infinite}
+  .renderDots i:nth-child(2){animation-delay:.14s}
+  .renderDots i:nth-child(3){animation-delay:.28s}
+}
+@keyframes renderPulse{
+  0%,60%,100%{transform:translateY(0);opacity:.4}
+  30%{transform:translateY(-4px);opacity:1}
+}

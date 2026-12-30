@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 
 export const photos = [
   {id:3011849, title:'Alpine retreat', author:'Marius Schmidt', category:'Landscape',
@@ -23,7 +23,21 @@ function Credit({photo}){
 export default function Home({open,brand,theme,Icon,account}){
   const [slide,setSlide]=useState(0)
   const current=photos[slide]
-  return <main className="home" id="top">
+  const page=useRef(null)
+  useEffect(()=>{
+    if(!window.IntersectionObserver||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(!entry.isIntersecting)continue
+        entry.target.classList.add('arrived')
+        observer.unobserve(entry.target)
+      }
+    },{rootMargin:'0px 0px -5% 0px'})
+    const elements=page.current.querySelectorAll('.process h2,.process article,.exampleTitle,.examples article,.end')
+    elements.forEach(element=>observer.observe(element))
+    return ()=>observer.disconnect()
+  },[])
+  return <main ref={page} className="home" id="top">
     <header className="mast">
       {brand}
       <div className="links"><a href="#process">How it works</a><a href="#examples">Examples</a></div>

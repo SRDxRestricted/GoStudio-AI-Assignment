@@ -241,3 +241,19 @@ dialog button:enabled:hover{background:#ffffff32}
   .ideas{margin-top:28px}
   .session footer{max-height:56dvh}
 }
+
+@keyframes frameRise{
+  from{opacity:0;transform:translateY(22px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes frameReveal{
+  from{clip-path:inset(0 0 12% 0);opacity:.3}
+  to{clip-path:inset(0);opacity:1}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:has(.home){scroll-behavior:smooth}
+  .home .intro,.home .arrived{animation:frameRise .6s cubic-bezier(.2,.7,.2,1) backwards}
+  .home .feature,.home .examples .arrived img{animation:frameReveal .8s cubic-bezier(.2,.7,.2,1) backwards}
+  .home .examples .arrived>div{animation:frameRise .55s .1s ease-out backwards}
+  .home .arrived:focus-within,.home .arrived:focus-within>div{animation:none}
+}

@@ -18,6 +18,7 @@ export default function Progress({start,label,percent,queued,thinking}){
   const value=percent??(queued?0:estimate)
   return <article className="rendering">
     <div className="row">
+      {!thinking && value<100 && <span className="renderDots" aria-hidden="true"><i/><i/><i/></span>}
       <span role="status">{queued?'In queue':label}</span>
       <time role="timer" aria-label="Elapsed time">{duration(elapsed)}</time>
     </div>
