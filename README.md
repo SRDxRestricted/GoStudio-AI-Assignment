@@ -13,7 +13,7 @@
 
 ## Version 2 — priorities
 
-1. Durable per-account quotas and request recovery so a refresh or timeout cannot multiply charges.
+1. Individual per-account quotas and request recovery so a refresh or timeout cannot multiply charges.
 2. Store generated files privately so a creator can return after a provider URL expires.
 3. Let creators crop uploaded photos before editing.
 4. Let creators select an earlier revision to branch from.
@@ -62,9 +62,18 @@ The server checks the file, applies orientation, strips metadata and converts to
 Next.js App Router with JavaScript. The [fal Agent SDK](https://fal.ai/docs/documentation/agent/sdk/quickstart) runs in lib/chat.js.
 The client sends a conversation ID for follow-ups. A pending answer resumes the existing response.
 The SDK prefers fal-ai/flux/schnell for a first image. The prompt requests google/nano-banana-2.1/edit for edits.
-Neither preference enforces an allowlist. Use a provider key restricted to permitted models.
-A request may trigger multiple operations. The counter resets on restart and is independent per worker.
-Keep this local until durable quotas and access controls are in place.
+## Vercel and production safeguards
+
+Set STUDIO_PASSWORD even for hosted preview. For live access use the local live settings above plus these server-only settings.
+
+1. Confirm with the key owner that fal enforces the six image endpoints in lib/controls.js for Agent operations. The SDK only accepts preferences. Do not enable live mode on an unrestricted key. After verification, pin that exact key by setting FAL_RESTRICTED_KEY_SHA256 to the output of this local command. The hash detects replacement, not permission changes.
+
+    node --env-file=.env -e "console.log(require('node:crypto').createHash('sha256').update(process.env.FAL_KEY).digest('hex'))"
+
+2. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN for one shared Upstash Redis database. In its console run SET frame:live:used 0 NX once for a fresh budget. Never reset a used or missing counter without reconciling fal activity. Keep all deployments using the same key on the same database and limit.
+3. Set MAX_LIVE_REQUESTS to the total allowed submissions across reviewers. Each submission reserves one slot atomically, including clarifications and approvals. Timeouts retain their slot. Recovery does not consume a slot. Missing counters or storage failures block generation. Development uses an in-memory counter.
+4. Check the live balance after deployment and verify a second browser sees the same remaining allowance. A submission can trigger multiple operations, so this is not a monetary cap. Keep the provider budget limited and disable live access when the key expires.
+
 Local storage is visible to anyone with access to the same browser profile, including after logout.
 
 ## Verification

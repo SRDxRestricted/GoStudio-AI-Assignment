@@ -111,8 +111,8 @@ export default function Studio(){
   },[inside,auth,live,busy])
   const blocked=live && (!access?.enabled || !access.remaining)
   const availability=!access?'Checking live access…':!access.enabled?
-    'Live is off. Configure the server key, reviewer password and ENABLE_LIVE.':
-    !access.remaining?'Live limit reached. Check fal usage before restarting the server.':
+    'Live is off. Check server credentials and quota settings.':
+    !access.remaining?'Live limit reached. Check fal usage before increasing the allowance.':
     'Live ready · '+access.remaining+' request'+(access.remaining===1?'':'s')+' left'
   const [dark,setDark]=useState(true)
   const [file,setFile]=useState(null)

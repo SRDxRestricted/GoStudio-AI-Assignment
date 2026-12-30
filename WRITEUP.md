@@ -3,7 +3,7 @@
 **V1** — A public gallery of prompt examples, local photo and URL references, follow-up edits, side-by-side comparison and browser history.
 A sample mode demonstrates the interaction without spending credits.
 
-**V2** — First protect the user's budget with durable limits and recovery. Then preserve results beyond URL expiry and let users branch from past revisions.
+**V2** — Add per-user budgets and reconcile timeouts with provider billing. Hosted V1 shares one durable request allowance across reviewers. Then preserve results beyond URL expiry and let users branch from past revisions.
 
 ## Who it serves
 
