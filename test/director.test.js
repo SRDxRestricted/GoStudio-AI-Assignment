@@ -101,3 +101,23 @@ test('Director recovers from malformed comparison output once',async()=>{
   assert.equal(calls,2)
   assert.match((await result.json()).text,/#123456 \/ #FFFFFF/)
 })
+
+test('price and quality on separate lines do not fill the audience slot',async()=>{
+  const start='Want to create a logo for my sports wear brand'
+  const questions=await simulate(facts,[start])
+  const answer='Name - play it\nit is budget friendly quality sports wear\nIt is cheaper and quality wear'
+  const history=[start,questions,answer]
+  const messages=history.map((content,i)=>({role:i%2?'assistant':'user',content}))
+  let calls=0
+  const director=createDirector(async()=>{calls++;throw Error('offline')})
+  const result=await director(req(messages),env)
+  const {text}=await result.json()
+  assert.equal(text,'1. Who are you designing for?')
+  assert.equal(calls,0)
+  const options=['Run','Jump','Play'].map(title=>({title,concept:'Ball',type:'Sans',palette:'#FF0000',fit:'Bold',tradeoff:'Small sizes'}))
+  const data={kind:'brand',name:'Play It',audience:'students',difference:'affordable',options,recommendation:'Run for speed.'}
+  const comparison=await simulate(data,[...history,text,'students'],true)
+  assert.match(comparison.text,/^\| Direction/)
+  assert.match(comparison.context,/Brand: Play It\nAudience: students\nDifferentiator: it is budget friendly/)
+  assert.match(await simulate(data,[start,questions,'Name - play it\naffordable for students\nquality wear']),/^\| Direction/)
+})
