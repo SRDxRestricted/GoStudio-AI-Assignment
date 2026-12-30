@@ -1,18 +1,28 @@
-# Frame · product decisions
+# Frame — Product decisions
 
-**V1** — A public gallery of prompt examples, local photo and URL references, follow-up edits, side-by-side comparison and browser history.
-Open studio starts a live draft without a password. Visitors can also choose a display name.
+## Version 1 — Available now
 
-**V2** — Add per-user budgets and reconcile timeouts with provider billing. Then preserve results beyond URL expiry and let users branch from past revisions.
+- **Image Studio** generates images from text, a photo or an HTTPS image link. Follow-up edits stay in the same conversation.
+- **Optional Director** asks about the project, compares three or four directions and sends the selected one to Studio in a single click.
+- **Creative controls** include prompt suggestions, clarifying questions, model and aspect ratio preferences, and progress feedback.
+- **Review and reuse** includes before-and-after comparison, downloads, regeneration, branching from an earlier image and browser-local chat history.
 
-## Who it serves
+## Version 2 — Priorities in order
 
-A small shop owner wants a product image and has a particular look in mind. They might know the lighting feels wrong only after seeing the first draft. A conversation lets them say “keep the bottle and soften the shadows” without reconstructing the original brief.
+1. **Recover interrupted jobs.** Let people reopen a pending result after a refresh without paying for a duplicate request.
+2. **Save projects privately across devices.** Keep chosen images available when temporary links expire or a user switches devices.
+3. **Reuse brand settings.** Carry a chosen palette, typography and audience into the next asset so a campaign stays consistent.
 
-## What matters in the first session
+## Who I designed for
 
-Suggestions demonstrate how to describe light, composition and subject. They populate the composer so the creator can revise the brief before sending it. The result appears beside its instructions. Starting a new chat separates unrelated projects.
+A sports brand founder may know who buys their rackets and why, yet have no idea what the logo should look like. Director makes that decision concrete by comparing visual ideas, palettes and trade-offs. Choosing a direction sends it straight to Studio. Someone with a finished brief can skip Director entirely.
 
-## Scope and learning
+## Why images first
 
-Image work takes priority over video because the available account supports images. Browser-local history keeps setup small, at the cost of cross-device access. Testing concurrent requests showed why the server must reserve a slot before waiting for the provider. A failed network response can still mean a task started, so the app avoids automatic retries. The live smoke test returned distinct image URLs in one conversation. Its generation summary matched both requested endpoints. The test checks the conversation and image results, but visual fidelity still needs human review.
+The available models supported still images. I spent the remaining scope on the next question a creator asks after getting a result. “Can I fix one detail without losing what worked?” Comparison makes changes visible, and branching preserves earlier attempts.
+
+## What I learned
+
+In a live test, Director proposed three directions for Play It. Studio generated a green logo and changed it to deep blue while preserving the wording and layout. Both images reopened after a refresh. Local history made that easy to ship, but links can expire and anyone sharing the browser can see the work.
+
+Opening Director directly exposed an access check that only ran inside Studio. I fixed both entry points and learned to test each journey from a fresh visit.

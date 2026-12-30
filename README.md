@@ -1,78 +1,77 @@
-# Frame · image studio
+# Frame — Conversational image studio
 
-## Version 1 — prototype
+## Version 1 — Available now
 
-- Live mode offers four generation models and two editing models. Choose Auto or a preferred aspect ratio. The agent may choose different settings. Edits request the model by name.
-- Regenerate opens a fresh draft with the same prompt and available source. Edit from here uses the selected output as a reference in a new chat. Confirm before spending credits. Reattach private originals after reloading.
+- **Image Studio** generates images from text, a photo or an HTTPS image link. Follow-up edits stay in the same conversation.
+- **Optional Director** asks about the project, compares three or four directions and sends the selected one to Studio in a single click.
+- **Creative controls** include prompt suggestions, clarifying questions, model and aspect ratio preferences, and progress feedback.
+- **Review and reuse** includes before-and-after comparison, downloads, regeneration, branching from an earlier image and browser-local chat history.
 
-- Describe a scene, review the image in a thread and refine it with a follow-up. Paste a public HTTPS image URL for a reference.
-- Explore four prompt examples on the landing page. Choose a theme and take any prompt into the studio.
-- Add a local photo by file picker, drop or paste. Each live submission requires confirmation.
-- Return to the last twelve chats in this browser. The app saves prompts and result URLs locally. URLs can expire.
-- Open studio as a guest or choose a display name. Names only organize browser-local history and do not authenticate users.
+## Version 2 — Priorities in order
 
-## Version 2 — priorities
+1. **Recover interrupted jobs.** Let people reopen a pending result after a refresh without paying for a duplicate request.
+2. **Save projects privately across devices.** Keep chosen images available when temporary links expire or a user switches devices.
+3. **Reuse brand settings.** Carry a chosen palette, typography and audience into the next asset so a campaign stays consistent.
 
-1. Individual per-account quotas and request recovery so a refresh or timeout cannot multiply charges.
-2. Store generated files privately so a creator can return after a provider URL expires.
-3. Let creators crop uploaded photos before editing.
-4. Let creators select an earlier revision to branch from.
+## Try Frame
+
+[Live app](https://go-studio-ai-assignment.vercel.app/) · [Image Studio](https://go-studio-ai-assignment.vercel.app/#studio) · [Director](https://go-studio-ai-assignment.vercel.app/#director) · [One-page write-up](./WRITEUP.md)
+
+Choose **Open studio** for guest access. No login ID or password is required. An optional display name groups chats in this browser. Anyone using the same browser profile can reopen saved chats.
+
+### A two-turn walkthrough
+
+1. In Studio, enter “A minimalist coastal poster with a red sun over a dark sea.” Answer the follow-up or skip it, then confirm the live request.
+2. Ask “Change only the sun to gold.” You can decline sharing the image with Groq and still edit it with fal. Use **Compare** to drag the divider or see both versions. **View & save** opens the result.
+3. To explore alternatives, choose **Edit from here** on an earlier result. **Regenerate** reopens its prompt as a draft. Reattach private originals after a reload.
+
+### Start with a rough idea
+
+In Director, try “I need a logo for a sports equipment brand.” Supply the brand name, audience and differentiator. Compare the visual concept, type, palette, fit and trade-off. On a phone, swipe across the table. **Create brief** requests a written summary.
+
+**Generate with this direction** immediately submits the selected option to a new Studio conversation and can consume fal credits. Director chat alone uses Groq. Regular Studio drafts offer a follow-up before submission. When **Enhance prompt** is on, Tab or Accept applies the suggestion and Escape dismisses it.
 
 ## Run locally
 
-Use Node 24 and npm. Run `npm install`, then `npm run dev`. Open http://127.0.0.1:3000.
-Use View & save to enlarge a result. The progress bar uses fal operation counts when available. Est. marks a time-based estimate capped at 95%. The browser shows 100% after decoding the image. The final time stays in the thread.
+Use Node.js 24 and npm. From the repository root, install dependencies and copy the template only if you need a new environment file.
 
-After a live edit, choose Compare. Drag the divider or focus it and use the arrow keys. Double-click to recenter. Side by side shows both images in full. Local originals are available for comparison in the current session only.
-
-## Prompt suggestions
-
-Set `GROQ_KEY` in the server's .env. The default Groq model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it.
-
-With Enhance prompt on, a 550 ms typing pause requests a full rewrite below the draft. The reference field, attachments, chat history are excluded from Groq requests. The toggle disables automatic requests and is remembered in this browser. Tab or Accept replaces the entire draft with the preview. Escape dismisses it. Enter sends only the text in the editor.
-
-Every new prompt, edit and regeneration gets a follow-up question, even with prompt enhancement off. Choose an option, type an answer or skip before confirming generation. Declining image sharing keeps the question text-only. If Groq is unavailable, Frame offers a locally suggested question.
-
-Image-aware questions require separate consent to share a reduced JPEG of the selected file or an image URL (including the last generated image) with Groq. Set GROQ_VISION_MODEL to override the default qwen/qwen3.8-27b. Groq suggestions and questions share a limit of 24 requests per minute per server process. Only a confirmed fal submission uses the image allowance.
-
-For live testing add these settings to the root .env, keeping your existing FAL_KEY entry.
-
-```dotenv
-ENABLE_LIVE=true
+```powershell
+npm ci
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Restart the server. Open studio and request one image.
-Try “One minimalist coastal poster with a red sun.” Follow with “Change the sun to gold.”
-Never commit a key or put credentials in a client variable.
-The studio checks generation progress automatically with a signed ticket. Public visitors cannot search provider history by prompt.
+| Server variable | Purpose |
+| --- | --- |
+| `FAL_KEY` | Authorizes image generation and editing through fal Agent. |
+| `ENABLE_LIVE` | Set to `true` for live images. The template defaults to `false`. |
+| `GROQ_KEY` | Enables automatic prompt suggestions and contextual Studio questions. Local fallback questions work without it. |
+| `GROQ_KEY_DIRECTOR` | Enables Director independently of Studio. |
 
-## Photo editing
+Keep keys in the server environment. Never commit them or use a client-visible prefix. Restart after changes.
 
-Choose Add photo or drop or paste one still JPEG, PNG or WebP into the composer. The limit is 4 MB and 36 megapixels. Selecting a file switches to Live. It stays in the browser until you confirm an edit.
+```sh
+npm run dev
+```
+
+Open [localhost on port 3000](http://127.0.0.1:3000). For production, run `npm run build` followed by `npm start`. On Vercel, configure the same variables for Production and redeploy. A public deployment lets visitors spend the configured provider credits. Optional `MAX_LIVE_REQUESTS` limits submissions per server process and resets on restart. It cannot enforce an account-wide budget.
+
+## How it works
+
+| Component | Responsibility |
+| --- | --- |
+| Next.js App Router and React | Render chats, track progress and retain up to 12 recent conversations per space and display name. |
+| `/api/director` | Sends recent messages to Groq, checks for missing facts and formats comparable design options. |
+| `/api/enhance` | Handles prompt rewrites and clarifying questions. Image-aware questions require separate sharing consent. |
+| `/api/chat` | Validates inputs and runs the [fal Agent SDK](https://fal.ai/docs/documentation/agent/sdk/quickstart) in JavaScript. Conversation IDs preserve edit context. Signed tickets allow polling without resubmitting a job. |
+
+Studio offers FLUX Schnell, FLUX Dev, Nano Banana 2.1 and GPT Image 2 for creation. The latter two also support edits. Model choices are preferences. Progress marked **Est.** is time-based. If a request times out, check provider activity before retrying.
+
+## Photos and retention
+
+Choose Add photo or drop or paste one still JPEG, PNG or WebP into the composer. The limit is 4 MB and 36 megapixels. A reduced preview can go to Groq with permission. Confirming an edit sends the photo to the server for fal.
 
 The server checks the file, applies orientation, strips metadata and converts to WebP with a maximum side of 2560 pixels. It requests a one-hour lifetime for the fal reference upload. Treat the resulting URL as accessible by anyone who has it. This setting does not control generated outputs or conversation retention. History in the browser stores prompts and output links, never the original photo.
 
-## Engineering notes
-
-Next.js App Router with JavaScript. The [fal Agent SDK](https://fal.ai/docs/documentation/agent/sdk/quickstart) runs in lib/chat.js.
-The client sends a conversation ID for follow-ups. A pending answer resumes the existing response.
-The SDK prefers fal-ai/flux/schnell for a first image. The prompt requests google/nano-banana-2.1/edit for edits.
-## Vercel demo
-
-Set FAL_KEY, GROQ_KEY and ENABLE_LIVE=true on the server. Redeploy after changes. Anyone with the link can use enabled services and consume credits. Set ENABLE_LIVE=false to disable fal submissions.
-
-No database is required. MAX_LIVE_REQUESTS optionally caps submissions per server process, including approvals and clarifications. It resets on restart and is independent across instances. Without it there is no app-level submission cap. The server validates model selections but the Agent SDK treats them as preferences.
-
-Local storage is visible to anyone with access to the same browser profile, including after logout.
-
 ## Verification
 
-Run `npm test` for offline tests and `npm run build` for a production check. The build uses Webpack to avoid Windows junction permission errors with Sharp.
-A two-turn live test returned distinct image URLs. Run `node --env-file=.env scripts/poster-links.js --models` to inspect that conversation. Live clarification handling remains unverified.
-If a request times out, check fal activity before sending another request.
-
-## Director
-
-Open #director for an optional text-only design consultation. Set GROQ_KEY_DIRECTOR on the server and in Vercel Production before deploying. It is independent of GROQ_KEY and FAL_KEY. Director uses Groq for strategy and written briefs and never generates images.
-
-The browser stores up to 12 conversations per display name. Anyone using the same browser profile can reopen them. The server sends up to 31 recent messages (24,000 characters) to Groq for each reply.
+Run `npm test` for the automated suite and `npm run build` for the production build. The default suite skips the paid integration test. Live results depend on active provider access. Save important outputs before their links expire.
