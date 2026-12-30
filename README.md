@@ -9,12 +9,13 @@
 
 ## Version 2 — Learn who uses Frame and what they need next
 
-1. **Understand where people get stuck.** Ask optional onboarding questions, interview users and measure where they retry, abandon a task or switch tools.
-2. **Protect work in progress.** Save projects across devices and recover interrupted generations so users can resume without paying twice.
-3. **Give designers finer control.** Test colour picking, masking and manual edits so a small correction can leave the rest of the image intact.
-4. **Make repeat work easier.** Organise assets by project and reuse brand colours, typography and references across campaigns.
-5. **Test specialised workflows.** Explore photo-to-video property tours for real estate agents and script-to-voiceover tools for content creators.
-6. **Support team review.** Add shared feedback and approvals if teams regularly leave Frame to collect sign-off.
+1. **Learn who uses Frame.** Ask what people make, observe a real task and find out where they switch tools.
+2. **Build an image gallery.** Let users browse by project, favourite a result and reopen its original chat.
+3. **Protect unfinished work.** Save projects privately across devices and recover interrupted jobs without resubmitting.
+4. **Give designers precise controls.** Add colour picking, manual adjustments and masks for editing one region.
+5. **Remember brand choices.** Reuse approved colours, type and references across a campaign.
+6. **Test specialist tools.** Explore voiceovers for creators and photo-to-video tours for property agents.
+7. **Simplify review.** Let collaborators comment on a specific version and mark the approved image.
 
 ### How we would choose what to build
 
@@ -24,6 +25,7 @@ The priorities above are provisional. We would rank opportunities by how many us
 
 | User group | Question to validate | How to evaluate a prototype |
 | --- | --- | --- |
+| Returning users | Can they find an earlier image without recalling the prompt? | Time how long it takes to reopen the correct version using chat history versus a project gallery. |
 | Designers | Do small colour changes force them to regenerate or leave Frame? | Compare time and regenerations per accepted design with and without a manual colour picker. |
 | Real estate agents | Do agents need to turn listing photos into short promotional videos? | Measure time to a usable export and check that the video preserves the property's layout and features. |
 | Content creators | Do creators switch tools to write and narrate short scripts? | Measure how often creators finish and export a narrated asset, and what each completed export costs. |

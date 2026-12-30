@@ -1,27 +1,78 @@
-# Frame — Product decisions
+# Frame — From a rough idea to a finished image
 
-## Version 1 — Available now
+## Version 1 — What I shipped
 
-- **Image Studio** generates images from text, a photo or an HTTPS image link. Follow-up edits stay in the same conversation.
-- **Optional Director** asks about the project, compares three or four directions and sends the selected one to Studio in a single click.
-- **Creative controls** include prompt suggestions, clarifying questions, model and aspect ratio preferences, and progress feedback.
-- **Review and reuse** includes before-and-after comparison, downloads, regeneration, branching from an earlier image and browser-local chat history.
+- **Image Studio** creates and edits images from text, photos or image links.
+- **Director** helps people choose a visual direction before using image credits.
+- **Creative controls** include prompt suggestions, follow-up questions, model choice and aspect ratios.
+- **Revision tools** let users compare, download or branch from earlier images in a saved chat.
 
-## Version 2 — Learn who uses Frame and what they need next
+## Version 2 — What I would prioritise
 
-1. **Understand where people get stuck.** Ask optional onboarding questions, interview users and measure where they retry, abandon a task or switch tools.
-2. **Protect work in progress.** Save projects across devices and recover interrupted generations so users can resume without paying twice.
-3. **Give designers finer control.** Test colour picking, masking and manual edits so a small correction can leave the rest of the image intact.
-4. **Make repeat work easier.** Organise assets by project and reuse brand colours, typography and references across campaigns.
-5. **Test specialised workflows.** Explore photo-to-video property tours for real estate agents and script-to-voiceover tools for content creators.
-6. **Support team review.** Add shared feedback and approvals if teams regularly leave Frame to collect sign-off.
+1. **Learn who uses Frame.** Ask what people make, observe a real task and find out where they switch tools.
+2. **Build an image gallery.** Let users browse by project, favourite a result and reopen its original chat.
+3. **Protect unfinished work.** Save projects privately across devices and recover interrupted jobs without resubmitting.
+4. **Give designers precise controls.** Add colour picking, manual adjustments and masks for editing one region.
+5. **Remember brand choices.** Reuse approved colours, type and references across a campaign.
+6. **Test specialist tools.** Explore voiceovers for creators and photo-to-video tours for property agents.
+7. **Simplify review.** Let collaborators comment on a specific version and mark the approved image.
 
-I would revise this order based on demand, task frequency, engineering effort and inference cost. Each proposed workflow is a hypothesis to test.
+## Why I built Director
 
-## Why I chose this scope
+A founder may know why someone would buy their racket
+but struggle to choose a typeface or describe a logo.
+Director helps them explore alternatives.
+People with a clear brief can go straight to Studio.
 
-A founder may know who buys their rackets but struggle to describe a logo. Director helps them compare ideas. Anyone with a clear brief can go straight to Studio. The available models supported still images, so I focused on helping users refine a result without losing earlier versions.
+### A worked example — Play It
 
-## What I learned
+I asked for a sports equipment logo. Director asked for the brand name,
+the intended customer and what made the product different.
+These questions appeared as a short numbered list.
 
-In a live test, Studio changed a green Play It logo to deep blue while preserving the wording and layout. Both versions reopened after a refresh, but temporary links can expire. That makes reliable recovery a priority. The test also suggests a question for designers. How often could a colour picker save them another generation?
+I described Play It, a brand offering repairable rackets to college tennis players.
+Director proposed three directions and compared them side by side.
+Each column explained the visual idea, typography, colour swatches,
+audience fit and one practical drawback.
+A recommendation below the table explained which approach best fit the brief.
+
+I chose **Iconic**, a green mark built from interlocking letters.
+**Generate with this direction** sent that choice and the brand details
+to a fresh Studio chat. The other two concepts stayed out of the prompt.
+
+I then asked Studio to change the green to deep blue.
+The comparison slider showed that the wording and layout stayed intact.
+I could still return to the green version and try another edit.
+
+### What the implementation taught me
+
+Director uses Groq to turn the conversation into structured design options.
+The server checks the response and builds the comparison.
+Studio uses the fal Agent SDK to generate and refine the selected image.
+
+A test exposed a flaw in how I interpreted answers.
+Someone described affordability twice without naming a customer.
+Three lines of text looked like three answers.
+Director now recognises that case and asks only about the audience.
+
+## How I would decide what to build next
+
+I would invite users to walk me through their last project,
+including the steps they completed outside Frame.
+The examples below are hypotheses I would test.
+
+- **Designer.** If changing one colour takes three generations,
+  can a colour picker and a selection brush do it in one edit?
+- **Content creator.** If narration requires a separate app,
+  can a voice assistant turn a script into a timed voiceover for a reel?
+- **Real estate agent.** Can listing photos become a short video tour
+  while preserving the actual room layout, fixtures and proportions?
+
+I would test the gallery across all three groups.
+Can someone find last week's preferred image without remembering the prompt,
+compare its revisions and resume editing from the right one?
+
+I would measure time to a usable result, repeat edits and abandoned tasks,
+then ask which outputs people actually used.
+I would change the roadmap based on how often a problem occurs,
+how much time a fix saves and what it costs to build and run.
