@@ -43,3 +43,19 @@ test('supports escaped pipes and treats malformed tables and HTML as text',()=>{
   assert.match(render('Option | Copy\n--- | ---\nA | Bold \\| <script>'),/<td>Bold \| &lt;script&gt;<\/td>/)
   assert.doesNotMatch(render('A | B\n--- | ---\nmissing column'),/<table>/)
 })
+
+test('each direction sends only its own design with the shared brief',()=>{
+  const text='| Direction | Loop | Patch | Stitch |\n| --- | --- | --- | --- |\n| Visual idea | Circle | Badge | Needle |\n| Palette | Red | Blue | Gold |\n| Trade-off | A | Avoid | B |'
+  let sent
+  const {content}=formatReply(text,{context:'Logo for Loomline',onGenerate:value=>sent=value})
+  assert.equal(renderToStaticMarkup(content).match(/<button/g).length,3)
+  function buttons(node){
+    if(Array.isArray(node))return node.flatMap(buttons)
+    if(!node?.props)return []
+    return node.type==='button'?[node]:buttons(node.props.children)
+  }
+  buttons(content)[1].props.onClick()
+  assert.match(sent,/\nDirection: Patch\n/)
+  assert.match(sent,/Logo for Loomline[\s\S]*Patch[\s\S]*Badge[\s\S]*Blue/)
+  assert.doesNotMatch(sent,/Circle|Needle|Avoid/)
+})

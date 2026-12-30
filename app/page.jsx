@@ -302,9 +302,24 @@ export default function Studio(){
     return generate(brief,answers)
   }
 
-  async function generate(brief,answers,clarifications=[]){
+  function currentGeneration(){
+    return {file,reference,turns,last,pending,model,ratio}
+  }
+
+  function generateDirection(brief){
+    if(lock.current||blocked)return
+    if((prompt.trim()||guide||file||reference)&&!confirm('Replace your unsent Studio draft and generate this direction?'))return
+    reset()
+    location.hash='studio'
+    setDirecting(false)
+    setInside(true)
+    return generate(brief,undefined,[],{turns:[],model:createModels[0][0],ratio:''})
+  }
+
+  async function generate(brief,answers,clarifications=[],fresh){
+    const {file,reference,turns,last,pending,model,ratio}=fresh||currentGeneration()
     if(lock.current)return
-    if(!confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')){
+    if(!fresh&&!confirm(file?'Upload this photo to fal and use credits to edit it? The uploaded reference may be accessible to anyone with its link.':'Send this turn to fal? Live requests may consume credits.')){
       if(!guide&&!pending)setPrompt(brief)
       return
     }
@@ -366,7 +381,7 @@ export default function Studio(){
   }
 
   const skin=dark?'dark':'light'
-  if(directing&&auth)return <Director skin={skin} brand={brand} theme={theme} Icon={Icon} user={auth.user}/>
+  if(directing&&auth)return <Director onGenerate={generateDirection} unavailable={blocked?availability:busy?'Studio is busy.':''} skin={skin} brand={brand} theme={theme} Icon={Icon} user={auth.user}/>
   if(!inside)return <div data-theme={skin}><Home brand={brand} theme={theme} open={enter} Icon={Icon} account={auth}/></div>
   if(!auth)return <main data-theme={skin} className="gate">
     <section className="login">

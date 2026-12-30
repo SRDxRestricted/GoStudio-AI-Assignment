@@ -35,3 +35,9 @@
 .home .start{flex-wrap:wrap}
 .home .start .meetDirector{display:inline-flex;gap:7px;align-items:center}
 .meetDirector span{color:var(--accent);font-size:20px}
+
+.directorTable tfoot{border-top:1px solid var(--line);font-size:12px}
+.directorTable tfoot :is(th,td){vertical-align:middle}
+.directorTable .directionGenerate{width:100%;padding:10px 6px;border-radius:8px;border:1px solid var(--accent);color:var(--ink);background:var(--soft);font:inherit;font-weight:600;line-height:1.35;cursor:pointer}
+.directionGenerate:enabled:hover{background:var(--panel)}
+.directionGenerate:disabled{opacity:.55;cursor:default}

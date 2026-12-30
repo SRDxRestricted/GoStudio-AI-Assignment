@@ -9,8 +9,8 @@ const starters=[
   ['Critique an idea','Help me improve this design concept: ']
 ]
 
-function Reply({text}){
-  const {content,colors}=formatReply(text)
+function Reply({text,action}){
+  const {content,colors}=formatReply(text,action)
   return <div className="direction">
     <h3><span aria-hidden="true">✳</span> Director</h3>
     {content}
@@ -19,7 +19,7 @@ function Reply({text}){
   </div>
 }
 
-export default function Director({skin,brand,theme,Icon,user}){
+export default function Director({skin,brand,theme,Icon,user,onGenerate,unavailable}){
   const key='frame:director:'+user
   const [chats,setChats]=useState([])
   const [id,setId]=useState(null)
@@ -57,7 +57,7 @@ export default function Director({skin,brand,theme,Icon,user}){
         headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:thread.slice(-31)})})
       const data=await res.json()
       if(!res.ok||!data.text)throw Error(data.error||'Director is unavailable.')
-      const chat={id:id||crypto.randomUUID(),messages:[...thread,{role:'assistant',content:data.text}]}
+      const chat={id:id||crypto.randomUUID(),messages:[...thread,{role:'assistant',content:data.text,context:data.context}]}
       const updated=[chat,...chats.filter(c=>c.id!==id)].slice(0,12)
       setChats(updated);setId(chat.id)
       try{localStorage.setItem(key,JSON.stringify(updated))}
@@ -97,7 +97,8 @@ export default function Director({skin,brand,theme,Icon,user}){
             <Reply text={welcome}/>
             {!messages.length&&!waiting&&<div className="starters">{starters.map(([label,seed])=>
               <button key={label} onClick={()=>{setDraft(seed);input.current.focus()}}>{label}<Icon name="arrow"/></button>)}</div>}
-            {messages.map((m,i)=>m.role==='user'?<div key={i} className="bubble"><p>{m.content}</p></div>:<Reply key={i} text={m.content}/>)}
+            {messages.map((m,i)=>m.role==='user'?<div key={i} className="bubble"><p>{m.content}</p></div>:<Reply key={i} text={m.content} action={{onGenerate,disabled:!!waiting||!!draft.trim()||!!unavailable,
+              notice:unavailable||(draft.trim()?'Finish your Director message first.':''),context:m.context||messages.slice(0,i).filter(item=>item.role==='user').map(item=>item.content).join('\n')}}/>)}
             {waiting&&<><div className="bubble"><p>{waiting}</p></div><div className="row thinking" role="status">
               <span className="renderDots" aria-hidden="true"><i/><i/><i/></span>Director is thinking…</div></>}
             <div ref={bottom}/>

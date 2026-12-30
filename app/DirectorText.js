@@ -6,7 +6,24 @@ function cells(line){
     .map(cell=>cell.trim().replace(/\\\|/g,'|'))
 }
 
-function blocks(text,format){
+function actions(headings,rows,action){
+  if(!action||headings[0]!=='Direction'||rows[0][0]!=='Visual idea')return null
+  return h('tfoot',null,h('tr',null,
+    h('th',{scope:'row'},action.notice||'Uses fal credits'),
+    headings.slice(1).map((title,i)=>{
+      const prompt=[
+        'Generate one finished image for this brief. Follow only the selected direction.',
+        action.context.slice(0,720),
+        'Direction: '+title.slice(0,80),
+        ...rows.filter(([key])=>key!=='Trade-off').map(row=>row[0]+': '+row[i+1].slice(0,150))
+      ].join('\n').slice(0,1600)
+      return h('td',{key:i},h('button',{type:'button',className:'directionGenerate',
+        disabled:action.disabled,'aria-label':'Generate with this direction: '+title,
+        onClick:()=>action.onGenerate(prompt)},'Generate with this direction'))
+    })))
+}
+
+function blocks(text,format,action){
   const lines=text.split(/\r?\n/)
   const result=[]
   let start=0
@@ -34,7 +51,8 @@ function blocks(text,format){
         h('thead',null,h('tr',null,headings.map((label,j)=>h('th',{key:j,scope:'col'},format(label))))),
         h('tbody',null,rows.map((row,k)=>h('tr',{key:k},row.map((cell,j)=>j===0
           ? h('th',{key:j,scope:'row'},format(cell))
-          : h('td',{key:j},format(cell)))))))))
+          : h('td',{key:j},format(cell)))))),
+        actions(headings,rows,action))))
     start=end
     i=end-1
   }
@@ -43,7 +61,7 @@ function blocks(text,format){
 }
 
 // Format replies at display time so saved conversations benefit too.
-export function formatReply(text){
+export function formatReply(text,action){
   const colors=new Set()
   const clean=text
     .replace(/^(\s*(?:[-•*] )?)["“]([^"”\n]{1,70})["”](?=\s*:)/gm,'$1$2')
@@ -64,6 +82,6 @@ export function formatReply(text){
     if(i%2===0)return inline(part)
     const label=part.slice(2,-2).replace(/^["“](.+)["”](:?)$/,'$1$2')
     return h('strong',{key:i},inline(label))
-  }))
+  }),action)
   return {content,colors:[...colors].slice(0,6)}
 }
